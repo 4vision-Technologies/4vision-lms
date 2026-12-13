@@ -108,7 +108,7 @@ export function canOfficeCheckIn(existing: {
 
 /**
  * 5) Only SUPER_ADMIN speaks as ADMIN on support threads they do not own.
- * Teachers (STAFF) must not impersonate Code's Thinker Admin.
+ * Teachers (STAFF) must not impersonate 4VISION TECHNOLOGIES Admin.
  */
 export function supportSenderIsAdmin(input: {
   actor: ActorLike;

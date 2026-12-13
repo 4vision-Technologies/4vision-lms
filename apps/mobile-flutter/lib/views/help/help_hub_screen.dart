@@ -116,7 +116,7 @@ class _HelpHubScreenState extends State<HelpHubScreen> {
         ),
       ),
       _HelpTile(
-        title: "Chat with Code's Thinker",
+        title: "Chat with 4VISION TECHNOLOGIES",
         subtitle: 'Direct support, real-time replies',
         icon: CupertinoIcons.chat_bubble_2,
         onTap: _openAdminChat,

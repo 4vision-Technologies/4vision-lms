@@ -36,4 +36,4 @@ p.\$queryRawUnsafe('SELECT 1 AS ok')
   .catch(async (e) => { console.error('DB FAIL', e.message); await p.\$disconnect(); process.exit(1); });
 "
 
-echo "Done. Now: git pull && npm run build && pm2 delete codesthinkerlms; pm2 flush; pm2 start dist/main.js --name codesthinkerlms --cwd \$PWD && pm2 logs"
+echo "Done. Now: git pull && npm run build && pm2 delete fourvisionlms; pm2 flush; pm2 start dist/main.js --name fourvisionlms --cwd \$PWD && pm2 logs"

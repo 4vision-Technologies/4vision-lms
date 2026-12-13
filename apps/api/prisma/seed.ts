@@ -13,7 +13,7 @@ import {
 import * as argon2 from "argon2";
 
 const prisma = new PrismaClient();
-const DEMO_PASSWORD = "codesthinker";
+const DEMO_PASSWORD = "4vision";
 
 const ROLES = [
   { code: "SUPER_ADMIN", name: "Super Admin", description: "Full platform access" },
@@ -107,14 +107,14 @@ async function main() {
   );
 
   const batches = [
-    { code: "CT-STU-FLUTTER", name: "Flutter Students" },
-    { code: "CT-STU-MERN", name: "MERN Students" },
-    { code: "CT-STU-NEXT", name: "Next.js Students" },
-    { code: "CT-INTERN-A", name: "Flutter Interns A" },
-    { code: "CT-INTERN-B", name: "MERN Interns B" },
-    { code: "CT-FLUTTER-NOV-26", name: "Flutter Nov 26" },
-    { code: "CT-MERN-OCT-26", name: "MERN Oct 26" },
-    { code: "CT-NEXT-NOV-26", name: "Next Nov 26" },
+    { code: "FV-STU-FLUTTER", name: "Flutter Students" },
+    { code: "FV-STU-MERN", name: "MERN Students" },
+    { code: "FV-STU-NEXT", name: "Next.js Students" },
+    { code: "FV-INTERN-A", name: "Flutter Interns A" },
+    { code: "FV-INTERN-B", name: "MERN Interns B" },
+    { code: "FV-FLUTTER-NOV-26", name: "Flutter Nov 26" },
+    { code: "FV-MERN-OCT-26", name: "MERN Oct 26" },
+    { code: "FV-NEXT-NOV-26", name: "Next Nov 26" },
   ];
   for (const b of batches) {
     await prisma.batch.upsert({
@@ -133,12 +133,12 @@ async function main() {
 
   const hash = await argon2.hash(DEMO_PASSWORD, { type: argon2.argon2id });
   const adminHash = await argon2.hash(
-    process.env.SEED_ADMIN_PASSWORD ?? "Admin@CodesThinker1",
+    process.env.SEED_ADMIN_PASSWORD ?? "Admin@4Vision1",
     { type: argon2.argon2id }
   );
 
   const admin = await upsertUser({
-    email: process.env.SEED_ADMIN_EMAIL ?? "ayaz@codesthinker.com",
+    email: process.env.SEED_ADMIN_EMAIL ?? "ayaz@4visiontechnologies.com",
     fullName: process.env.SEED_ADMIN_NAME ?? "Ayaz Aslam",
     accountType: AccountType.SUPER_ADMIN,
     passwordHash: adminHash,
@@ -150,7 +150,7 @@ async function main() {
   });
 
   const hassan = await upsertUser({
-    email: "hassan@codesthinker.com",
+    email: "hassan@4visiontechnologies.com",
     fullName: "Hassan Raza",
     accountType: AccountType.STAFF,
     passwordHash: hash,
@@ -162,7 +162,7 @@ async function main() {
   });
 
   await upsertUser({
-    email: "sana@codesthinker.com",
+    email: "sana@4visiontechnologies.com",
     fullName: "Sana Malik",
     accountType: AccountType.STAFF,
     passwordHash: hash,
@@ -174,7 +174,7 @@ async function main() {
   });
 
   const usman = await upsertUser({
-    email: "usman@codesthinker.com",
+    email: "usman@4visiontechnologies.com",
     fullName: "Usman Tariq",
     accountType: AccountType.INTERN,
     passwordHash: hash,
@@ -182,7 +182,7 @@ async function main() {
     phone: "+92 301 2222001",
     track: "Flutter Internship",
     departmentId: dept["Mobile Interns"],
-    batchId: batch["CT-INTERN-A"],
+    batchId: batch["FV-INTERN-A"],
     roleId: roleByCode.INTERN,
   });
   await prisma.user.update({
@@ -194,7 +194,7 @@ async function main() {
   });
 
   const ayesha = await upsertUser({
-    email: "ayesha@codesthinker.com",
+    email: "ayesha@4visiontechnologies.com",
     fullName: "Ayesha Siddiqui",
     accountType: AccountType.INTERN,
     passwordHash: hash,
@@ -202,7 +202,7 @@ async function main() {
     phone: "+92 301 2222002",
     track: "MERN Internship",
     departmentId: dept["Backend Interns"],
-    batchId: batch["CT-INTERN-B"],
+    batchId: batch["FV-INTERN-B"],
     roleId: roleByCode.INTERN,
   });
   await prisma.user.update({
@@ -215,7 +215,7 @@ async function main() {
 
   /** Sample intern demonstrating full workflow (role, project, tasks). */
   const hamza = await upsertUser({
-    email: "hamza@codesthinker.com",
+    email: "hamza@4visiontechnologies.com",
     fullName: "Hamza Ali",
     accountType: AccountType.INTERN,
     passwordHash: hash,
@@ -223,7 +223,7 @@ async function main() {
     phone: "+92 301 2222003",
     track: "Flutter + Firebase",
     departmentId: dept["Mobile Interns"],
-    batchId: batch["CT-INTERN-A"],
+    batchId: batch["FV-INTERN-A"],
     roleId: roleByCode.INTERN,
   });
   await prisma.user.update({
@@ -235,38 +235,38 @@ async function main() {
   });
 
   const ali = await upsertUser({
-    email: "ali@codesthinker.com",
+    email: "ali@4visiontechnologies.com",
     fullName: "Ali Khan",
     accountType: AccountType.STUDENT,
     passwordHash: hash,
     phone: "+92 302 3333001",
     track: "Flutter Development",
     departmentId: dept["Paid Training"],
-    batchId: batch["CT-STU-FLUTTER"],
+    batchId: batch["FV-STU-FLUTTER"],
     roleId: roleByCode.STUDENT,
   });
 
   const fatima = await upsertUser({
-    email: "fatima@codesthinker.com",
+    email: "fatima@4visiontechnologies.com",
     fullName: "Fatima Noor",
     accountType: AccountType.STUDENT,
     passwordHash: hash,
     phone: "+92 302 3333002",
     track: "MERN Stack",
     departmentId: dept["Paid Training"],
-    batchId: batch["CT-STU-MERN"],
+    batchId: batch["FV-STU-MERN"],
     roleId: roleByCode.STUDENT,
   });
 
   const bilal = await upsertUser({
-    email: "bilal@codesthinker.com",
+    email: "bilal@4visiontechnologies.com",
     fullName: "Bilal Ahmed",
     accountType: AccountType.STUDENT,
     passwordHash: hash,
     phone: "+92 302 3333003",
     track: "Next.js Frontend",
     departmentId: dept["Paid Training"],
-    batchId: batch["CT-STU-NEXT"],
+    batchId: batch["FV-STU-NEXT"],
     roleId: roleByCode.STUDENT,
   });
 
@@ -305,8 +305,8 @@ async function main() {
       instructorId: hassan.id,
       startMonth: "2026-08",
       rating: 4.8,
-      batchId: batch["CT-FLUTTER-NOV-26"],
-      batchLabel: "CT-FLUTTER-NOV-26",
+      batchId: batch["FV-FLUTTER-NOV-26"],
+      batchLabel: "FV-FLUTTER-NOV-26",
       sections: {
         create: [
           {
@@ -364,8 +364,8 @@ async function main() {
       instructorId: hassan.id,
       startMonth: "2026-09",
       rating: 4.6,
-      batchId: batch["CT-MERN-OCT-26"],
-      batchLabel: "CT-MERN-OCT-26",
+      batchId: batch["FV-MERN-OCT-26"],
+      batchLabel: "FV-MERN-OCT-26",
       sections: {
         create: [
           {
@@ -398,8 +398,8 @@ async function main() {
       published: true,
       startMonth: "2026-09",
       rating: 4.5,
-      batchId: batch["CT-NEXT-NOV-26"],
-      batchLabel: "CT-NEXT-NOV-26",
+      batchId: batch["FV-NEXT-NOV-26"],
+      batchLabel: "FV-NEXT-NOV-26",
       sections: {
         create: [
           {
@@ -660,14 +660,14 @@ async function main() {
   await prisma.project.createMany({
     data: [
       {
-        title: "Code's Thinker LMS Student App polish",
+        title: "4VISION TECHNOLOGIES LMS Student App polish",
         description: "Attendance real-time clock + role dashboards polish.",
         internId: usman.id,
         createdById: admin.id,
         status: TaskStatus.IN_PROGRESS,
         deadline: new Date("2026-11-20"),
         techStack: "Flutter + Provider",
-        repoUrl: "https://github.com/codesthinker/lms-mobile",
+        repoUrl: "https://github.com/AyaazAslam/4vision-lms",
         progressPercent: 55,
       },
       {
@@ -689,7 +689,7 @@ async function main() {
         status: TaskStatus.IN_PROGRESS,
         deadline: new Date("2026-12-15"),
         techStack: "Flutter + Firebase Messaging",
-        repoUrl: "https://github.com/codesthinker/lms-mobile",
+        repoUrl: "https://github.com/AyaazAslam/4vision-lms",
         progressPercent: 35,
       },
     ],
@@ -749,7 +749,7 @@ async function main() {
       questions: [
         { id: "q1", text: "How clear are the classes?" },
         { id: "q2", text: "What should we improve?" },
-        { id: "q3", text: "Would you recommend Code's Thinker?" },
+        { id: "q3", text: "Would you recommend 4VISION TECHNOLOGIES?" },
       ],
     },
   });
@@ -873,7 +873,7 @@ async function main() {
       phone: "+92 300 0000001",
       jazzCash: "0300-0000001",
       easyPaisa: "0300-0000001",
-      bankTitle: "Code's Thinker",
+      bankTitle: "4VISION TECHNOLOGIES",
       bankAccount: "PK00 CTBK 0000 0000 0001",
     },
     create: {
@@ -882,7 +882,7 @@ async function main() {
       phone: "+92 300 0000001",
       jazzCash: "0300-0000001",
       easyPaisa: "0300-0000001",
-      bankTitle: "Code's Thinker",
+      bankTitle: "4VISION TECHNOLOGIES",
       bankAccount: "PK00 CTBK 0000 0000 0001",
     },
   });

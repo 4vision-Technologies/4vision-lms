@@ -7,7 +7,7 @@ import '../../core/constants/app_brand.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_motion.dart';
 import '../../services/onboarding_prefs.dart';
-import '../../widgets/ct_mark.dart';
+import '../../widgets/fourvision_mark.dart';
 
 class _OnboardPage {
   final String title;
@@ -136,7 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
                   child: Row(
                     children: [
-                      const CtMark(size: 30),
+                      const FourVisionMark(size: 30),
                       const SizedBox(width: 10),
                       const Text(
                         AppBrand.shortName,
@@ -461,7 +461,7 @@ class _WelcomeAnim extends StatelessWidget {
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const CtMark(size: 74),
+                child: const FourVisionMark(size: 74),
               ),
               const SizedBox(height: 18),
               Text(

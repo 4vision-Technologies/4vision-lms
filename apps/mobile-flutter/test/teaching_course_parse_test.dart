@@ -7,7 +7,7 @@ void main() {
       'id': 'c1',
       'title': 'Flutter',
       'category': 'Mobile',
-      'batch': 'CT-FLUTTER-NOV-26',
+      'batch': 'FV-FLUTTER-NOV-26',
       'enrolledCount': 2,
       'students': [
         {

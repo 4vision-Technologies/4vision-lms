@@ -17,7 +17,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.codesthinker.lms.mobile_flutter"
+    namespace = "com.fourvision.lms.mobile_flutter"
     // flutter_local_notifications requires SDK 37+
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.codesthinker.lms.mobile_flutter"
+        applicationId = "com.fourvision.lms.mobile_flutter"
         minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = maxOf(flutter.targetSdkVersion, 37)
         versionCode = flutter.versionCode

@@ -1,7 +1,7 @@
 {
   "name": "api",
   "version": "1.0.0",
-  "description": "Codes Thinker LMS API",
+  "description": "4VISION TECHNOLOGIES LMS API",
   "private": true,
   "scripts": {
     "dev": "node init && npm run build && node --watch dist/main.js",

@@ -52,10 +52,10 @@ export default function LoginPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/brand/app_icon.png"
-            alt="Code's Thinker LMS"
+            alt="4VISION TECHNOLOGIES LMS"
             className="mb-3 h-16 w-16 rounded-2xl object-cover"
           />
-          <CardTitle>Code&apos;s Thinker LMS</CardTitle>
+          <CardTitle>4VISION TECHNOLOGIES LMS</CardTitle>
           <CardDescription>Admin sign in</CardDescription>
         </CardHeader>
         <CardContent>

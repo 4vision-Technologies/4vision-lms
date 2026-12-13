@@ -1,5 +1,5 @@
 const LIVE_API = "https://lms-lkza.onrender.com";
-const DEAD_API_HOST = "api.codesthinkerlms.site";
+const DEAD_API_HOST = "api.4visionlms.site";
 
 /** Prefer env, but never use the dead custom API host (Vercel still has it set). */
 function resolveApiUrl(): string {

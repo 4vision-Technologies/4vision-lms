@@ -1,8 +1,8 @@
-# Render Blueprint for Code's Thinker LMS API
+# Render Blueprint for 4VISION TECHNOLOGIES LMS API
 # https://render.com/docs/blueprint-spec
 services:
   - type: web
-    name: codes-thinker-lms-api
+    name: fourvision-technologies-lms-api
     runtime: node
     rootDir: apps/api
     plan: starter
@@ -49,7 +49,7 @@ services:
 
   # Keep auto-checkout reliable when the web dyno sleeps.
   - type: cron
-    name: codes-thinker-auto-checkout
+    name: fourvision-technologies-auto-checkout
     runtime: node
     rootDir: apps/api
     plan: starter

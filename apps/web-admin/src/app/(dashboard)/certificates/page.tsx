@@ -179,7 +179,7 @@ export default function CertificatesPage() {
       <div className="glass-card p-5">
         <Label>Quick verify</Label>
         <p className="mb-2 text-xs text-slate-500">
-          Public page: {origin}/verify/CT-XXXX-XXXX-XXXX
+          Public page: {origin}/verify/FV-XXXX-XXXX-XXXX
         </p>
         <Input
           placeholder="Paste verification code"

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_brand.dart';
 import '../core/constants/app_colors.dart';
-import 'ct_mark.dart';
+import 'fourvision_mark.dart';
 
 /// Full logo image only — no plate, no shadow, no blur.
 class BrandLogoBanner extends StatelessWidget {
@@ -26,7 +26,7 @@ class BrandLogoBanner extends StatelessWidget {
         errorBuilder: (_, __, ___) => Image.asset(
           AppBrand.appIconAsset,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const CtMark(size: 56),
+          errorBuilder: (_, __, ___) => const FourVisionMark(size: 56),
         ),
       ),
     );
@@ -43,7 +43,7 @@ class BrandHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        CtMark(size: markSize),
+        FourVisionMark(size: markSize),
         const SizedBox(width: 12),
         const Expanded(
           child: Column(
@@ -91,6 +91,6 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CtMark(size: size);
+    return FourVisionMark(size: size);
   }
 }

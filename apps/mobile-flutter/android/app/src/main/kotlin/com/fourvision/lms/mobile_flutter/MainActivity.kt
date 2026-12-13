@@ -1,4 +1,4 @@
-package com.codesthinker.lms.mobile_flutter
+package com.fourvision.lms.mobile_flutter
 
 import io.flutter.embedding.android.FlutterActivity
 

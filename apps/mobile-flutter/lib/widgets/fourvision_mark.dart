@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_brand.dart';
 
 /// App mark from IconKitchen / Play Store asset.
-class CtMark extends StatelessWidget {
+class FourVisionMark extends StatelessWidget {
   final double size;
 
-  const CtMark({
+  const FourVisionMark({
     super.key,
     this.size = 42,
   });

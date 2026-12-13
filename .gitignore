@@ -65,7 +65,7 @@ config.bat
 !.env.example
 
 # Local private backups (signing keys, env, passwords) — NEVER commit
-CodesThinker-LMS-BACKUP-*/
+FourVision-LMS-BACKUP-*/
 **/android-signing/
 **/key.properties
 **/*.jks

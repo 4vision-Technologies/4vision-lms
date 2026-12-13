@@ -1,11 +1,11 @@
 # Deploy API to EC2 — ONE job, same appleboy SSH as a real Admin deploy.
 #
 # REQUIRED secrets (repo Settings → Secrets → Actions):
-#   EC2_HOST      e.g. 13.x.x.x or api.codesthinkerlms.site
+#   EC2_HOST      e.g. 13.x.x.x or api.4visionlms.site
 #   EC2_USER      ubuntu
 #   EC2_SSH_KEY   full private key including -----BEGIN...-----END-----
 # OPTIONAL:
-#   EC2_APP_DIR   default $HOME/codesthinkerlms-server
+#   EC2_APP_DIR   default $HOME/fourvisionlms-server
 #   EC2_PORT      default 3000
 
 name: Deploy API to EC2
@@ -52,12 +52,12 @@ jobs:
             echo ""
             echo "============================================================"
             echo "Deploy API cannot run until these secrets exist on:"
-            echo "  https://github.com/Codes-Thinker/lms/settings/secrets/actions"
+            echo "  https://github.com/AyaazAslam/4vision-lms/settings/secrets/actions"
             echo ""
             echo "  EC2_HOST     = your EC2 public IP"
             echo "  EC2_USER     = ubuntu"
             echo "  EC2_SSH_KEY  = private key that SSHs to that EC2"
-            echo "  EC2_APP_DIR  = /home/ubuntu/codesthinkerlms-server  (optional)"
+            echo "  EC2_APP_DIR  = /home/ubuntu/fourvisionlms-server  (optional)"
             echo ""
             echo "NOTE: Deploy Admin can show GREEN even when it SKIPS deploy"
             echo "(if EC2_ADMIN_DIR is empty). That does NOT mean API secrets exist."
@@ -80,13 +80,13 @@ jobs:
           command_timeout: 20m
           script: |
             set -euo pipefail
-            DIR="${APP_DIR:-$HOME/codesthinkerlms-server}"
+            DIR="${APP_DIR:-$HOME/fourvisionlms-server}"
             export PORT="${APP_PORT:-3000}"
             echo "==> API deploy dir: $DIR"
             if [ ! -d "$DIR" ]; then
-              echo "Creating $DIR and cloning codesthinkerlms-server..."
+              echo "Creating $DIR and cloning fourvisionlms-server..."
               mkdir -p "$(dirname "$DIR")"
-              git clone https://github.com/Codes-Thinker/codesthinkerlms-server.git "$DIR"
+              git clone https://github.com/AyaazAslam/4vision-lms.git "$DIR"
             fi
             cd "$DIR"
             if [ -d .git ]; then
@@ -101,7 +101,7 @@ jobs:
               npx prisma generate
               npx prisma migrate deploy
               npm run build
-              pm2 restart codesthinkerlms --update-env || pm2 start dist/main.js --name codesthinkerlms --cwd "$DIR"
+              pm2 restart fourvisionlms --update-env || pm2 start dist/main.js --name fourvisionlms --cwd "$DIR"
               pm2 save
             fi
 

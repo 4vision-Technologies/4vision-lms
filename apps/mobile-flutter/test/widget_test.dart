@@ -54,7 +54,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('splash shows brand LMS footer', (tester) async {
-    await tester.pumpWidget(const CodesThinkerApp());
+    await tester.pumpWidget(const FourVisionApp());
     await tester.pump();
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.text(AppBrand.lms), findsOneWidget);
@@ -74,7 +74,7 @@ void main() {
 
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Student'), findsOneWidget);
-    expect(find.text("Code's Thinker"), findsWidgets);
+    expect(find.text("4VISION TECHNOLOGIES"), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -96,7 +96,7 @@ void main() {
     );
     await pumpQuiet(tester, frames: 10);
 
-    expect(find.text("Code's Thinker"), findsWidgets);
+    expect(find.text("4VISION TECHNOLOGIES"), findsWidgets);
     expect(find.byType(BrandMark), findsOneWidget);
     expect(find.text(MockData.student.name), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -118,7 +118,7 @@ void main() {
     );
     await pumpQuiet(tester);
 
-    expect(find.text("Code's Thinker"), findsOneWidget);
+    expect(find.text("4VISION TECHNOLOGIES"), findsOneWidget);
     expect(find.text(MockData.staff.name), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

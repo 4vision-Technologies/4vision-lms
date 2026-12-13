@@ -32,10 +32,10 @@ export class MailService {
 
   private fromHeader(): { name: string; email: string } {
     return {
-      name: this.config.get<string>("MAIL_FROM_NAME") ?? "Codes Thinker",
+      name: this.config.get<string>("MAIL_FROM_NAME") ?? "4VISION TECHNOLOGIES",
       email:
         this.config.get<string>("MAIL_FROM_EMAIL") ??
-        "noreply@codesthinker.com",
+        "noreply@4visiontechnologies.com",
     };
   }
 
@@ -47,7 +47,7 @@ export class MailService {
       .replace(/"/g, "&quot;");
   }
 
-  /** Shared Codes Thinker branded layout (inline CSS for Gmail). */
+  /** Shared 4VISION TECHNOLOGIES branded layout (inline CSS for Gmail). */
   private brandShell(opts: {
     preheader: string;
     title: string;
@@ -75,7 +75,7 @@ export class MailService {
                     <div style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;color:#2563EB;font-weight:800;font-size:16px;line-height:44px;text-align:center;">CT</div>
                   </td>
                   <td valign="middle" style="padding-left:12px;">
-                    <div style="color:#FFFFFF;font-size:18px;font-weight:700;letter-spacing:-0.2px;">Code's Thinker</div>
+                    <div style="color:#FFFFFF;font-size:18px;font-weight:700;letter-spacing:-0.2px;">4VISION TECHNOLOGIES</div>
                     <div style="color:#BFDBFE;font-size:12px;font-weight:500;margin-top:2px;">Learning Management System</div>
                   </td>
                 </tr>
@@ -91,7 +91,7 @@ export class MailService {
           <tr>
             <td style="padding:8px 28px 28px;">
               <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;">
-                This message was sent by Codes Thinker Software House.<br/>
+                This message was sent by 4VISION TECHNOLOGIES.<br/>
                 If you did not expect it, you can safely ignore this email.
               </p>
             </td>
@@ -99,7 +99,7 @@ export class MailService {
           <tr>
             <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:16px 28px;text-align:center;">
               <p style="margin:0;font-size:11px;color:#94A3B8;">
-                © ${year} Codes Thinker · Official LMS notification
+                © ${year} 4VISION TECHNOLOGIES · Official LMS notification
               </p>
             </td>
           </tr>
@@ -114,13 +114,13 @@ export class MailService {
   private subjectFor(accountType: string): string {
     switch (accountType) {
       case "STUDENT":
-        return "Welcome to Codes Thinker LMS — Your Student Account Is Ready";
+        return "Welcome to 4VISION TECHNOLOGIES LMS — Your Student Account Is Ready";
       case "INTERN":
-        return "Welcome to Codes Thinker — Your Internship LMS Account";
+        return "Welcome to 4VISION TECHNOLOGIES — Your Internship LMS Account";
       case "STAFF":
-        return "Welcome to Codes Thinker — Your Staff LMS Account";
+        return "Welcome to 4VISION TECHNOLOGIES — Your Staff LMS Account";
       default:
-        return "Welcome to Codes Thinker LMS — Activate Your Account";
+        return "Welcome to 4VISION TECHNOLOGIES LMS — Activate Your Account";
     }
   }
 
@@ -130,7 +130,7 @@ export class MailService {
     return [
       `Hello ${input.fullName},`,
       "",
-      `Your ${typeLabel} account has been created on Codes Thinker LMS.`,
+      `Your ${typeLabel} account has been created on 4VISION TECHNOLOGIES LMS.`,
       "",
       `Name: ${input.fullName}`,
       `Email: ${input.email}`,
@@ -142,7 +142,7 @@ export class MailService {
       "This link expires in 24 hours.",
       "",
       "Best Regards,",
-      "Codes Thinker Software House Team",
+      "4VISION TECHNOLOGIES Team",
     ].join("\n");
   }
 
@@ -170,7 +170,7 @@ export class MailService {
     temporaryPassword: string;
   }): Promise<void> {
     const from = this.fromHeader();
-    const subject = "Your temporary Codes Thinker LMS password";
+    const subject = "Your temporary 4VISION TECHNOLOGIES LMS password";
     const text = [
       `Hello ${input.fullName},`,
       "",
@@ -181,7 +181,7 @@ export class MailService {
       "Sign in with this password, then change it from Profile → Change password.",
       "If you did not expect this email, contact your administrator.",
       "",
-      "Codes Thinker Software House",
+      "4VISION TECHNOLOGIES",
     ].join("\n");
 
     const html = this.brandShell({
@@ -192,7 +192,7 @@ export class MailService {
           Hello <strong>${this.escapeHtml(input.fullName)}</strong>,
         </p>
         <p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#334155;">
-          An administrator generated a temporary password for your Codes Thinker LMS account.
+          An administrator generated a temporary password for your 4VISION TECHNOLOGIES LMS account.
         </p>
         <div style="margin:0 0 18px;padding:16px 18px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;text-align:center;">
           <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2563EB;margin-bottom:8px;">Temporary password</div>
@@ -228,11 +228,11 @@ export class MailService {
     const from = this.fromHeader();
     const hours = input.expiresHours ?? 2;
     const hoursLabel = `${hours} hour${hours === 1 ? "" : "s"}`;
-    const subject = "Codes Thinker LMS — Password reset code";
+    const subject = "4VISION TECHNOLOGIES LMS — Password reset code";
     const text = [
       `Hello ${input.fullName},`,
       "",
-      "We received a request to reset your Codes Thinker LMS password.",
+      "We received a request to reset your 4VISION TECHNOLOGIES LMS password.",
       "",
       `Your reset code: ${input.resetCode}`,
       "",
@@ -245,18 +245,18 @@ export class MailService {
       "If you did not request this, you can ignore this email. Your password will stay the same.",
       "",
       "Best regards,",
-      "Codes Thinker Software House Team",
+      "4VISION TECHNOLOGIES Team",
     ].join("\n");
 
     const html = this.brandShell({
-      preheader: `Your Codes Thinker password reset code is ${input.resetCode}`,
+      preheader: `Your 4VISION TECHNOLOGIES password reset code is ${input.resetCode}`,
       title: "Forgot password?",
       bodyHtml: `
         <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#334155;">
           Hello <strong>${this.escapeHtml(input.fullName)}</strong>,
         </p>
         <p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#334155;">
-          We received a request to reset your <strong>Codes Thinker LMS</strong> password.
+          We received a request to reset your <strong>4VISION TECHNOLOGIES LMS</strong> password.
           Use the one-time code below in the mobile app or on the web reset page.
         </p>
         <div style="margin:0 0 10px;padding:20px 18px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:14px;text-align:center;">

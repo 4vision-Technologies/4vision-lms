@@ -227,7 +227,7 @@ export class AuthService {
     });
 
     const appUrl = (
-      this.config.get<string>("APP_URL") ?? "https://www.codesthinkerlms.site"
+      this.config.get<string>("APP_URL") ?? "https://www.4visionlms.site"
     ).replace(/\/$/, "");
     const resetLink = `${appUrl}/reset-password?email=${encodeURIComponent(email)}`;
 

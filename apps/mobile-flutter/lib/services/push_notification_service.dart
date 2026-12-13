@@ -30,7 +30,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Data-only message: surface a tray notification so background still alerts.
   if (message.notification != null) return;
 
-  final title = (message.data['title'] ?? "Code's Thinker").toString();
+  final title = (message.data['title'] ?? "4VISION TECHNOLOGIES").toString();
   final body = (message.data['body'] ?? 'New update').toString();
   final type = (message.data['type'] ?? 'GENERAL').toString();
   final plugin = FlutterLocalNotificationsPlugin();
@@ -39,8 +39,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     settings: const InitializationSettings(android: androidInit),
   );
   const channel = AndroidNotificationChannel(
-    'lms_ct_notify',
-    "Code's Thinker Alerts",
+    'lms_fourvision_notify',
+    "4VISION TECHNOLOGIES Alerts",
     description: 'Chat, fees, attendance and system messages',
     importance: Importance.high,
   );
@@ -90,14 +90,14 @@ class PushNotificationService {
   void Function(String type)? _onOpenInApp;
   void Function()? _onForegroundRefresh;
 
-  /// New channel id so Android picks up the Codes Thinker custom sound.
+  /// New channel id so Android picks up the 4VISION TECHNOLOGIES custom sound.
   static const _androidChannel = AndroidNotificationChannel(
-    'lms_ct_notify',
-    "Code's Thinker Alerts",
+    'lms_fourvision_notify',
+    "4VISION TECHNOLOGIES Alerts",
     description: 'Chat, fees, attendance and system messages',
     importance: Importance.high,
     playSound: true,
-    sound: RawResourceAndroidNotificationSound('ct_notify'),
+    sound: RawResourceAndroidNotificationSound('fourvision_notify'),
   );
 
   bool get isReady => _ready;
@@ -376,7 +376,7 @@ class PushNotificationService {
             icon: '@mipmap/ic_launcher',
             color: const Color(0xFF2563EB),
             playSound: true,
-            sound: const RawResourceAndroidNotificationSound('ct_notify'),
+            sound: const RawResourceAndroidNotificationSound('fourvision_notify'),
           ),
           iOS: const DarwinNotificationDetails(
             presentAlert: true,

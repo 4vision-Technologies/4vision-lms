@@ -2,7 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Codes Thinker brand notification chime (in-app).
+/// 4VISION TECHNOLOGIES brand notification chime (in-app).
 class NotifyTone {
   NotifyTone._();
   static final NotifyTone instance = NotifyTone._();
@@ -18,7 +18,7 @@ class NotifyTone {
         _primed = true;
       }
       await _player.stop();
-      await _player.play(AssetSource('sounds/ct_notify.wav'), volume: 0.85);
+      await _player.play(AssetSource('sounds/fourvision_notify.wav'), volume: 0.85);
     } catch (e) {
       debugPrint('NotifyTone: $e');
       try {

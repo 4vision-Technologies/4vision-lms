@@ -22,12 +22,12 @@ export type ManagedUser = {
 
 const DATA_PATH = path.join(process.cwd(), "data", "users.json");
 
-/** Password must include "codesthinker" and be at least 8 characters. */
+/** Password must include "4vision" and be at least 8 characters. */
 export function validatePassword(password: string): string | null {
   const p = password.trim();
   if (p.length < 8) return "Password must be at least 8 characters";
-  if (!p.toLowerCase().includes("codesthinker")) {
-    return 'Password must include "codesthinker"';
+  if (!p.toLowerCase().includes("4vision")) {
+    return 'Password must include "4vision"';
   }
   return null;
 }

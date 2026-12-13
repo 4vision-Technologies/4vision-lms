@@ -55,17 +55,17 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Push init skipped: $e');
   }
-  runApp(const CodesThinkerApp());
+  runApp(const FourVisionApp());
 }
 
-class CodesThinkerApp extends StatefulWidget {
-  const CodesThinkerApp({super.key});
+class FourVisionApp extends StatefulWidget {
+  const FourVisionApp({super.key});
 
   @override
-  State<CodesThinkerApp> createState() => _CodesThinkerAppState();
+  State<FourVisionApp> createState() => _FourVisionAppState();
 }
 
-class _CodesThinkerAppState extends State<CodesThinkerApp> {
+class _FourVisionAppState extends State<FourVisionApp> {
   late final UiProvider _ui;
   late final AuthProvider _auth;
 
@@ -130,7 +130,7 @@ class _CodesThinkerAppState extends State<CodesThinkerApp> {
         onOpen: (type, {taskId}) => _openFromNotification(type),
         child: MaterialApp(
           navigatorKey: appNavigatorKey,
-          title: "Code's Thinker LMS",
+          title: "4VISION TECHNOLOGIES LMS",
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
           brightness: Brightness.light,

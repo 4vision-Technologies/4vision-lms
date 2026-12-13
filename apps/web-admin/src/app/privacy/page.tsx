@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy · Code's Thinker LMS",
+  title: "Privacy Policy · 4VISION TECHNOLOGIES LMS",
   description:
-    "How Code's Thinker LMS collects and uses account, photo, location, and notification data.",
+    "How 4VISION TECHNOLOGIES LMS collects and uses account, photo, location, and notification data.",
 };
 
-const CONTACT_EMAIL = "ayaz@codesthinker.com";
+const CONTACT_EMAIL = "ayaz@4visiontechnologies.com";
 const UPDATED = "28 November 2026";
 
 export default function PrivacyPolicyPage() {
@@ -16,7 +16,7 @@ export default function PrivacyPolicyPage() {
       <article className="mx-auto max-w-2xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
         <header className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-            Code&apos;s Thinker LMS
+            4VISION TECHNOLOGIES LMS
           </p>
           <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
             Privacy Policy
@@ -25,9 +25,9 @@ export default function PrivacyPolicyPage() {
         </header>
 
         <p className="text-sm leading-relaxed text-slate-700">
-          This policy explains what data the Code&apos;s Thinker LMS mobile app
+          This policy explains what data the 4VISION TECHNOLOGIES LMS mobile app
           and admin portal collect, why we collect it, and how you can contact
-          us. The app is used by students, interns, and staff of Codes Thinker
+          us. The app is used by students, interns, and staff of 4VISION TECHNOLOGIES
           for learning, attendance, fees, tasks, and related operations.
         </p>
 

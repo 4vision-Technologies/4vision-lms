@@ -1,6 +1,6 @@
-# Codes Thinker LMS — Feature Mapping (Phase 1 Audit)
+# 4VISION TECHNOLOGIES LMS — Feature Mapping (Phase 1 Audit)
 
-**Website:** https://codesthinker.com/  
+**Website:** https://4visiontechnologies.com/  
 **Date:** 2026-11-12
 
 ## 1. What exists today
@@ -50,9 +50,9 @@ Attendance mark uses **real `DateTime.now()`** via `UiProvider` clock + `Attenda
 
 | Role | Name | Email |
 |------|------|-------|
-| Super Admin | **Ayaz Aslam** | ayaz@codesthinker.com |
-| Staff | Hassan Raza | hassan@codesthinker.com |
-| Intern | Usman Tariq | usman@codesthinker.com |
-| Student | Ali Khan | ali@codesthinker.com |
-| Student | Fatima Noor | fatima@codesthinker.com |
-| Student | Bilal Ahmed | bilal@codesthinker.com |
+| Super Admin | **Ayaz Aslam** | ayaz@4visiontechnologies.com |
+| Staff | Hassan Raza | hassan@4visiontechnologies.com |
+| Intern | Usman Tariq | usman@4visiontechnologies.com |
+| Student | Ali Khan | ali@4visiontechnologies.com |
+| Student | Fatima Noor | fatima@4visiontechnologies.com |
+| Student | Bilal Ahmed | bilal@4visiontechnologies.com |

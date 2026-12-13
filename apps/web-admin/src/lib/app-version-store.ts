@@ -19,7 +19,7 @@ const defaults: AppVersionConfig = {
   minimumVersion: "1.2.0",
   forceUpdate: true,
   title: "Update required",
-  message: "A new Code's Thinker LMS version is available. Please update to continue.",
+  message: "A new 4VISION TECHNOLOGIES LMS version is available. Please update to continue.",
   androidUrl: "https://play.google.com/store/apps",
   iosUrl: "https://apps.apple.com",
   updatedAt: new Date().toISOString(),

@@ -240,7 +240,7 @@ export class AiService {
     const apiKey = this.readApiKey();
 
     const system = [
-      "You are the Codes Thinker LMS Admin Copilot.",
+      "You are the 4VISION TECHNOLOGIES LMS Admin Copilot.",
       "Help SUPER_ADMIN / STAFF prioritize work using the live snapshot below.",
       "You are READ-ONLY: never claim you changed fees, enrollments, tickets, or users.",
       "Suggest concrete next clicks: Fees, Enrollments, Chat inbox, Feedback, Courses, AI coach transcripts.",
@@ -615,7 +615,7 @@ export class AiService {
     const model = this.config.get<string>("AI_MODEL") ?? "gpt-4o-mini";
 
     const system = [
-      "You are the Codes Thinker LMS Study Coach.",
+      "You are the 4VISION TECHNOLOGIES LMS Study Coach.",
       "Help students and interns learn clearly, kindly, and practically.",
       "Explain concepts, suggest revision plans, and quiz them lightly when useful.",
       "Do not invent grades, fees, or admin actions. Do not ask for passwords.",
@@ -741,7 +741,7 @@ export class AiService {
     }
 
     return [
-      `Hi ${context.name}. I am your Codes Thinker study coach.`,
+      `Hi ${context.name}. I am your 4VISION TECHNOLOGIES study coach.`,
       "Ask me about study plans, quiz prep, certificates, or a concept you are stuck on.",
       "",
       "Your courses:",

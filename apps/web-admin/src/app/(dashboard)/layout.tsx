@@ -216,16 +216,16 @@ function SidebarBody({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/app_icon.png"
-          alt="Code's Thinker LMS"
+          alt="4VISION TECHNOLOGIES LMS"
           className="h-10 w-10 shrink-0 rounded-xl object-cover"
           onError={(e) => {
-            (e.target as HTMLImageElement).src = "/brand/ct_mark.png";
+            (e.target as HTMLImageElement).src = "/brand/fourvision_mark.png";
           }}
         />
         {!collapsed ? (
           <div className="min-w-0">
             <p className="truncate text-[15px] font-bold tracking-tight text-slate-900">
-              Code&apos;s Thinker
+              4VISION TECHNOLOGIES
             </p>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               LMS Admin

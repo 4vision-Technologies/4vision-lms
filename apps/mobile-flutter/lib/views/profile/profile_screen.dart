@@ -1141,7 +1141,7 @@ class ProfileScreen extends StatelessWidget {
         () => go(const SurveyScreen()),
       ),
       (
-        "Chat with Code's Thinker",
+        "Chat with 4VISION TECHNOLOGIES",
         'Direct support, real-time replies',
         CupertinoIcons.chat_bubble_2,
         () => go(const AdminChatScreen()),

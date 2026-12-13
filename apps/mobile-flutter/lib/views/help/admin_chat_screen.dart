@@ -121,7 +121,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Code's Thinker",
+                    "4VISION TECHNOLOGIES",
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -218,7 +218,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(auth, support),
                           decoration: const InputDecoration(
-                            hintText: "Message Code's Thinker…",
+                            hintText: "Message 4VISION TECHNOLOGIES…",
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(
                               horizontal: 14,
@@ -439,7 +439,7 @@ class _SupportBubble extends StatelessWidget {
                 children: [
                   const Expanded(
                     child: Text(
-                      "Code's Thinker",
+                      "4VISION TECHNOLOGIES",
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,

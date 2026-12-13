@@ -30,7 +30,7 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
-        android:label="Code's Thinker LMS"
+        android:label="4VISION TECHNOLOGIES LMS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -72,7 +72,7 @@
             android:value="2" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="lms_ct_notify" />
+            android:value="lms_fourvision_notify" />
     </application>
 
     <queries>

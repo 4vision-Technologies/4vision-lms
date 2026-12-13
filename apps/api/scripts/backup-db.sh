@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Postgres backup helper for Codes Thinker LMS.
+# Postgres backup helper for 4VISION TECHNOLOGIES LMS.
 # Requires: pg_dump, DATABASE_URL in env (or apps/api/.env).
 set -euo pipefail
 

@@ -151,7 +151,7 @@ class _SnackBanner extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      hasTitle ? title : "Code's Thinker",
+                      hasTitle ? title : "4VISION TECHNOLOGIES",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

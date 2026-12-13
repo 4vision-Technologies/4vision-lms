@@ -20,7 +20,7 @@ import '../../providers/teaching_provider.dart';
 import '../../providers/ui_provider.dart';
 import '../../services/office_location_service.dart';
 import '../../services/push_notification_service.dart';
-import '../../widgets/ct_mark.dart';
+import '../../widgets/fourvision_mark.dart';
 import '../shell/app_shell.dart';
 import 'forgot_password_screen.dart';
 
@@ -253,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 ],
                               ),
                               alignment: Alignment.center,
-                              child: const CtMark(size: 44),
+                              child: const FourVisionMark(size: 44),
                             ),
                             const SizedBox(height: 12),
                             const Text(
@@ -321,7 +321,7 @@ class _LoginScreenState extends State<LoginScreen>
                                     ),
                                     const SizedBox(height: 6),
                                     const Text(
-                                      'Use your Code\'s Thinker account to continue.',
+                                      'Use your 4VISION TECHNOLOGIES account to continue.',
                                       style: TextStyle(
                                         fontSize: 13.5,
                                         height: 1.4,

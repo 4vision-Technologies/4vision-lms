@@ -9,7 +9,7 @@ const sans = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Code's Thinker LMS",
+  title: "4VISION TECHNOLOGIES LMS",
   description: "Attendance, daily tasks, employment & courses",
   icons: {
     icon: [{ url: "/favicon.ico" }, { url: "/icon-192.png", sizes: "192x192" }],

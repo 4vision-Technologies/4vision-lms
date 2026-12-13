@@ -71,7 +71,7 @@ class SupportProvider extends ChangeNotifier {
   List<String> _surveyQuestions = const [
     'How clear are the classes?',
     'What should we improve?',
-    "Would you recommend Code's Thinker?",
+    "Would you recommend 4VISION TECHNOLOGIES?",
   ];
 
   final Map<String, String> _surveyAnswers = {};

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Code's Thinker LMS</string>
+	<string>4VISION TECHNOLOGIES LMS</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Code's Thinker LMS</string>
+	<string>4VISION TECHNOLOGIES LMS</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -54,11 +54,11 @@
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Code's Thinker uses your location to enable office attendance check-in within 50 meters.</string>
+	<string>4VISION TECHNOLOGIES uses your location to enable office attendance check-in within 50 meters.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Code's Thinker uses location in the background to remind you once per day to check in when you arrive at the office.</string>
+	<string>4VISION TECHNOLOGIES uses location in the background to remind you once per day to check in when you arrive at the office.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>Code's Thinker uses location in the background to remind you once per day to check in when you arrive at the office.</string>
+	<string>4VISION TECHNOLOGIES uses location in the background to remind you once per day to check in when you arrive at the office.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
@@ -66,11 +66,11 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Code's Thinker needs camera access to update your profile photo.</string>
+	<string>4VISION TECHNOLOGIES needs camera access to update your profile photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Code's Thinker needs gallery access to update your profile photo.</string>
+	<string>4VISION TECHNOLOGIES needs gallery access to update your profile photo.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Code's Thinker may save cropped profile photos.</string>
+	<string>4VISION TECHNOLOGIES may save cropped profile photos.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

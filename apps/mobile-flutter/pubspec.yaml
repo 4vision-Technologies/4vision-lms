@@ -1,5 +1,5 @@
 name: mobile_flutter
-description: Codes Thinker LMS Flutter mobile app
+description: 4VISION TECHNOLOGIES LMS Flutter mobile app
 publish_to: "none"
 version: 1.2.6+8
 
@@ -39,11 +39,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/brand/codes_thinker_logo.png
-    - assets/brand/ct_mark.png
-    - assets/brand/ct_mark_hd.png
+    - assets/brand/fourvision_logo.png
+    - assets/brand/fourvision_mark.png
+    - assets/brand/fourvision_mark_hd.png
     - assets/brand/app_icon.png
     - assets/brand/logo-white.jpg
     - assets/brand/logo_white.png
     - assets/brand/ai_robot_bubble.png
-    - assets/sounds/ct_notify.wav
+    - assets/sounds/fourvision_notify.wav

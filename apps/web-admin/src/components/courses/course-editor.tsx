@@ -348,7 +348,7 @@ export function CourseEditor({
           <Input
             value={value.batchLabel}
             onChange={(e) => set("batchLabel", e.target.value)}
-            placeholder="CT-FLUTTER-NOV-26"
+            placeholder="FV-FLUTTER-NOV-26"
           />
         </div>
         <div className="space-y-2">

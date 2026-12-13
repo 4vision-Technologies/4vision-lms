@@ -105,7 +105,7 @@ export class PushService implements OnModuleInit {
       try {
         const title =
           payload.type === "CHAT" || /admin/i.test(payload.title)
-            ? "Code's Thinker"
+            ? "4VISION TECHNOLOGIES"
             : payload.title;
         await getMessaging().send({
           token: d.token,
@@ -121,17 +121,17 @@ export class PushService implements OnModuleInit {
           android: {
             priority: "high",
             notification: {
-              channelId: "lms_ct_notify",
+              channelId: "lms_fourvision_notify",
               icon: "ic_launcher",
               color: "#2563EB",
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
-              sound: "ct_notify",
+              sound: "fourvision_notify",
             },
           },
           apns: {
             payload: {
               aps: {
-                sound: "ct_notify.wav",
+                sound: "fourvision_notify.wav",
               },
             },
           },

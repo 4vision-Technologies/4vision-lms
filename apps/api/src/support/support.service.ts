@@ -410,7 +410,7 @@ export class SupportService {
     if (isAdmin) {
       await this.notifications.notifyUser({
         userId: thread.userId,
-        title: "Code's Thinker",
+        title: "4VISION TECHNOLOGIES",
         body: preview,
         type: NotificationType.CHAT,
         data: { threadId, kind: "CHAT" },

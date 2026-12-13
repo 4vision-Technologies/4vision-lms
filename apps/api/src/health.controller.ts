@@ -7,7 +7,7 @@ export class RootController {
   root() {
     return {
       ok: true,
-      service: "codesthinkerlms-api",
+      service: "fourvisionlms-api",
       health: "/health",
     };
   }

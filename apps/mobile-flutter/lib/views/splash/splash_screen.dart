@@ -21,7 +21,7 @@ import '../../services/api_client.dart';
 import '../../services/office_location_service.dart';
 import '../../services/onboarding_prefs.dart';
 import '../../services/push_notification_service.dart';
-import '../../widgets/ct_mark.dart';
+import '../../widgets/fourvision_mark.dart';
 import '../auth/login_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../shell/app_shell.dart';
@@ -268,7 +268,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   ],
                                 ),
                                 alignment: Alignment.center,
-                                child: const CtMark(size: 58),
+                                child: const FourVisionMark(size: 58),
                               ),
                             ),
                           ),

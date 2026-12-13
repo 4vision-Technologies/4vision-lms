@@ -13,7 +13,7 @@ export class CertificatesService {
 
   private makeCode(): string {
     const raw = randomBytes(6).toString("hex").toUpperCase();
-    return `CT-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+    return `FV-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
   }
 
   async issueForCourse(input: {

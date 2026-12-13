@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Deploy Codes Thinker LMS API on EC2 (pull → migrate → build → PM2 restart).
+# Deploy 4VISION TECHNOLOGIES LMS API on EC2 (pull → migrate → build → PM2 restart).
 # Usage (on EC2):
-#   cd ~/codesthinkerlms-server && bash scripts/deploy-ec2.sh
+#   cd ~/fourvisionlms-server && bash scripts/deploy-ec2.sh
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-$HOME/codesthinkerlms-server}"
-PM2_NAME="${PM2_NAME:-codesthinkerlms}"
+APP_DIR="${APP_DIR:-$HOME/fourvisionlms-server}"
+PM2_NAME="${PM2_NAME:-fourvisionlms}"
 BRANCH="${BRANCH:-main}"
 PORT="${PORT:-3000}"
 

@@ -115,7 +115,7 @@ export class SupportController {
     if (!targetId) {
       return this.support.myChat(user.sub, ChatKind.ADMIN);
     }
-    // Teachers must not open student threads as Code's Thinker Admin.
+    // Teachers must not open student threads as 4VISION TECHNOLOGIES Admin.
     if (!canOpenSupportChatWithUser(user)) {
       throw new ForbiddenException(
         "Only admin can open support chats with other users",

@@ -18,7 +18,7 @@ type VerifyResult =
 const LIVE_API = "https://lms-lkza.onrender.com";
 const _rawApi = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/$/, "");
 const API_URL =
-  !_rawApi || _rawApi.includes("api.codesthinkerlms.site")
+  !_rawApi || _rawApi.includes("api.4visionlms.site")
     ? LIVE_API
     : _rawApi;
 
@@ -51,7 +51,7 @@ export default function VerifyCertificatePage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 py-10">
       <div className="w-full max-w-lg animate-fade-up rounded-3xl border border-slate-100 bg-white p-8">
-        <p className="text-sm font-medium text-blue-700">Code&apos;s Thinker LMS</p>
+        <p className="text-sm font-medium text-blue-700">4VISION TECHNOLOGIES LMS</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
           Certificate verification
         </h1>

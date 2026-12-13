@@ -9,7 +9,7 @@ function apiOrigin(): string {
   const LIVE = "https://lms-lkza.onrender.com";
   const raw = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/$/, "");
   const base =
-    !raw || raw.includes("api.codesthinkerlms.site") ? LIVE : raw;
+    !raw || raw.includes("api.4visionlms.site") ? LIVE : raw;
   try {
     return new URL(base).origin;
   } catch {

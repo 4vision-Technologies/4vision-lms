@@ -393,7 +393,7 @@ class AuthProvider extends ChangeNotifier {
     _user = AppUser(
       id: 'test-${_loginRole.name}',
       name: 'Test ${_loginRole.name}',
-      email: 'test-${_loginRole.name}@codesthinker.com',
+      email: 'test-${_loginRole.name}@4visiontechnologies.com',
       role: _roleApi,
       track: 'Test',
       enrolledCourses: 0,
