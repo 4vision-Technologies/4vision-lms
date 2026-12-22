@@ -25,13 +25,17 @@ export default function LoginPage() {
     } catch (err) {
       const raw = err instanceof Error ? err.message : "Sign-in failed";
       const lower = raw.toLowerCase();
-      if (lower.includes("no account") || lower.includes("not found")) {
+      if (
+        lower.includes("invalid email or password") ||
+        lower.includes("incorrect password") ||
+        lower.includes("wrong password")
+      ) {
+        setError("Incorrect email or password. Please try again.");
+      } else if (lower.includes("no account") || lower.includes("not found")) {
         setError("No account found with this email.");
-      } else if (lower.includes("incorrect password") || lower.includes("wrong password")) {
-        setError("Incorrect password. Please try again.");
       } else if (lower.includes("not active")) {
         setError("This account is not active. Please contact your admin.");
-      } else if (lower.includes("email") && lower.includes("valid")) {
+      } else if (lower.includes("must be an email") || lower.includes("valid email")) {
         setError("Please enter a valid email address.");
       } else if (lower.includes("password") && (lower.includes("8") || lower.includes("longer"))) {
         setError("Password must be at least 8 characters.");
@@ -51,9 +55,9 @@ export default function LoginPage() {
         <CardHeader className="items-center text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand/app_icon.png"
-            alt="4VISION TECHNOLOGIES LMS"
-            className="mb-3 h-16 w-16 rounded-2xl object-cover"
+            src="/brand/fourvision_logo.png"
+            alt="4VISION TECHNOLOGIES"
+            className="mb-3 h-36 w-auto max-w-[220px] object-contain"
           />
           <CardTitle>4VISION TECHNOLOGIES LMS</CardTitle>
           <CardDescription>Admin sign in</CardDescription>

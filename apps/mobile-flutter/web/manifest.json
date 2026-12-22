@@ -1,11 +1,11 @@
 {
-    "name": "mobile_flutter",
-    "short_name": "mobile_flutter",
+    "name": "4VISION TECHNOLOGIES LMS",
+    "short_name": "4VISION LMS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B1220",
+    "theme_color": "#2563EB",
+    "description": "4VISION TECHNOLOGIES LMS mobile app",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../core/constants/app_brand.dart';
+import '../core/firebase_config.dart';
 import '../core/notification_router.dart';
-import '../firebase_options.dart';
 import '../providers/ui_provider.dart';
 import 'api_client.dart';
 import 'notify_tone.dart';
@@ -20,7 +20,9 @@ typedef CurrentUserIdGetter = String? Function();
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    final options = FirebaseConfig.currentPlatformOptions;
+    if (options == null) return;
+    await Firebase.initializeApp(options: options);
   }
   debugPrint(
     'BG FCM type=${message.data['type']} id=${message.data['notificationId']} '
@@ -84,6 +86,7 @@ class PushNotificationService {
   FirebaseMessaging? _messaging;
   final _local = FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  bool _permissionAsked = false;
 
   UiProvider? _ui;
   CurrentUserIdGetter? _currentUserId;
@@ -127,11 +130,18 @@ class PushNotificationService {
       return;
     }
 
+    final options = FirebaseConfig.currentPlatformOptions;
+    if (options == null) {
+      // No new Firebase project configured yet — app runs fine, push disabled.
+      debugPrint(
+        'Push disabled: Firebase not configured (build with --dart-define=FIREBASE_* to enable).',
+      );
+      return;
+    }
+
     try {
       if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
+        await Firebase.initializeApp(options: options);
       }
     } on UnsupportedError catch (e) {
       debugPrint('Push skipped (Firebase options): $e');
@@ -153,7 +163,11 @@ class PushNotificationService {
     await _local.initialize(
       settings: const InitializationSettings(
         android: androidInit,
-        iOS: DarwinInitializationSettings(),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: (resp) {
         _handlePayload(resp.payload, fromTap: true);
@@ -163,14 +177,6 @@ class PushNotificationService {
     final androidPlugin = _local.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(_androidChannel);
-    await androidPlugin?.requestNotificationsPermission();
-
-    final settings = await _messaging!.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    debugPrint('FCM permission: ${settings.authorizationStatus}');
 
     // Never show OS banner while app is open — we use in-app message only.
     await _messaging!.setForegroundNotificationPresentationOptions(
@@ -233,12 +239,10 @@ class PushNotificationService {
 
     final meta = _extractMeta(message.data);
     final type = meta['type']!;
-    final rawTitle = message.notification?.title ??
-        message.data['title']?.toString() ??
-        '';
-    final body = message.notification?.body ??
-        message.data['body']?.toString() ??
-        '';
+    final rawTitle =
+        message.notification?.title ?? message.data['title']?.toString() ?? '';
+    final body =
+        message.notification?.body ?? message.data['body']?.toString() ?? '';
     final title = _displayTitle(rawTitle, type);
     final text = body.trim().isNotEmpty
         ? body.trim()
@@ -326,7 +330,33 @@ class PushNotificationService {
     }
   }
 
+  /// Ask after the first screens are visible so splash and login stay usable.
+  Future<void> requestPermissionIfNeeded() async {
+    if (_permissionAsked) return;
+    if (!_ready) {
+      try {
+        await init();
+      } catch (_) {}
+    }
+    if (!_ready || _messaging == null) return;
+    _permissionAsked = true;
+    try {
+      final androidPlugin = _local.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+      final settings = await _messaging!.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      debugPrint('FCM permission: ${settings.authorizationStatus}');
+    } catch (e) {
+      debugPrint('FCM permission skipped: $e');
+    }
+  }
+
   Future<void> registerWithBackend() async {
+    await requestPermissionIfNeeded();
     final token = await getToken();
     if (token == null || token.isEmpty) return;
     try {
@@ -376,7 +406,8 @@ class PushNotificationService {
             icon: '@mipmap/ic_launcher',
             color: const Color(0xFF2563EB),
             playSound: true,
-            sound: const RawResourceAndroidNotificationSound('fourvision_notify'),
+            sound:
+                const RawResourceAndroidNotificationSound('fourvision_notify'),
           ),
           iOS: const DarwinNotificationDetails(
             presentAlert: true,

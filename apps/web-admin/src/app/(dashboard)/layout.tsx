@@ -215,11 +215,11 @@ function SidebarBody({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/brand/app_icon.png"
+          src="/brand/fourvision_mark.png"
           alt="4VISION TECHNOLOGIES LMS"
-          className="h-10 w-10 shrink-0 rounded-xl object-cover"
+          className="h-10 w-10 shrink-0 object-contain"
           onError={(e) => {
-            (e.target as HTMLImageElement).src = "/brand/fourvision_mark.png";
+            (e.target as HTMLImageElement).src = "/brand/app_icon.png";
           }}
         />
         {!collapsed ? (

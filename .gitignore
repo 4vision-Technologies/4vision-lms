@@ -4,11 +4,12 @@ node_modules/
 .pnp.js
 
 # Env / secrets
+.env
+.env.*
 !.env.example
 *.pem
 google-services.json
 GoogleService-Info.plist
-firebase_options.dart
 **/firebase_app_id_file.json
 
 # Build / cache

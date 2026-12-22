@@ -447,11 +447,11 @@ class _WelcomeAnim extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 124,
-                height: 124,
+                width: 136,
+                height: 136,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.92),
+                  color: Colors.white,
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.blue.withValues(alpha: 0.22),
@@ -461,7 +461,7 @@ class _WelcomeAnim extends StatelessWidget {
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const FourVisionMark(size: 74),
+                child: const FourVisionMark(size: 98),
               ),
               const SizedBox(height: 18),
               Text(

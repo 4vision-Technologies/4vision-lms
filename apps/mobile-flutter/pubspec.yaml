@@ -1,7 +1,7 @@
 name: mobile_flutter
 description: 4VISION TECHNOLOGIES LMS Flutter mobile app
 publish_to: "none"
-version: 1.2.6+8
+version: 2.0.0+1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

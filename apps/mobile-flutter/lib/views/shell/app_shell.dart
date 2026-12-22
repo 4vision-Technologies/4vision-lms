@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/ui_provider.dart';
 import '../../services/office_location_service.dart';
+import '../../services/push_notification_service.dart';
 import '../../widgets/ai_coach_fab.dart';
 import '../../widgets/app_liquid_nav_bar.dart';
 import '../home/home_screen.dart';
@@ -45,6 +46,7 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _ensureOfficeTracking();
       _consumePendingNotification();
+      unawaited(PushNotificationService.instance.requestPermissionIfNeeded());
     });
   }
 

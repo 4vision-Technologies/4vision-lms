@@ -252,11 +252,11 @@ class _SplashScreenState extends State<SplashScreen>
                             child: Transform.scale(
                               scale: _markScale.value,
                               child: Container(
-                                width: 96,
-                                height: 96,
+                                width: 128,
+                                height: 128,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
                                   shape: BoxShape.circle,
+                                  color: Colors.white,
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.black.withValues(
@@ -268,7 +268,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   ],
                                 ),
                                 alignment: Alignment.center,
-                                child: const FourVisionMark(size: 58),
+                                child: const FourVisionMark(size: 92),
                               ),
                             ),
                           ),

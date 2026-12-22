@@ -4,9 +4,9 @@
   "description": "4VISION TECHNOLOGIES LMS API",
   "private": true,
   "scripts": {
-    "dev": "node init && npm run build && node --watch dist/main.js",
-    "start": "node init && npm run build && node dist/main.js",
-    "build": "node init && tsc -p tsconfig.json",
+    "dev": "npm run build && node --watch dist/main.js",
+    "start": "node dist/main.js",
+    "build": "tsc -p tsconfig.json",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",

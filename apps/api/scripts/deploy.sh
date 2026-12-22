@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# Deploy 4VISION TECHNOLOGIES LMS API on EC2 (pull → migrate → build → PM2 restart).
-# Usage (on EC2):
-#   cd ~/fourvisionlms-server && bash scripts/deploy-ec2.sh
+# Deploy the 4VISION TECHNOLOGIES LMS API on a server (e.g. Hetzner).
+# Works from a monorepo clone or a standalone apps/api checkout:
+#   bash apps/api/scripts/deploy.sh
+# Env overrides: APP_DIR (apps/api path), PM2_NAME, BRANCH, PORT
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-$HOME/fourvisionlms-server}"
 PM2_NAME="${PM2_NAME:-fourvisionlms}"
 BRANCH="${BRANCH:-main}"
-PORT="${PORT:-3000}"
+PORT="${PORT:-4000}"
 
-cd "$APP_DIR"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+API_DIR="${APP_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+REPO_DIR="$(git -C "$API_DIR" rev-parse --show-toplevel)"
 
 echo "==> [1/6] git pull ($BRANCH)"
+cd "$REPO_DIR"
 git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
+
+cd "$API_DIR"
 
 echo "==> [2/6] npm install"
 npm install
@@ -30,7 +35,7 @@ echo "==> [5/6] PM2 restart ($PM2_NAME)"
 if pm2 describe "$PM2_NAME" >/dev/null 2>&1; then
   pm2 restart "$PM2_NAME" --update-env
 else
-  pm2 start dist/main.js --name "$PM2_NAME" --cwd "$APP_DIR"
+  pm2 start dist/main.js --name "$PM2_NAME" --cwd "$API_DIR"
 fi
 pm2 save
 

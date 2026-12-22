@@ -33,7 +33,7 @@ class BrandLogoBanner extends StatelessWidget {
   }
 }
 
-/// Light-surface brand header (login / home) — CT + name, no dark box.
+/// Light-surface brand header (login / home) — mark + name.
 class BrandHeader extends StatelessWidget {
   final double markSize;
 
@@ -78,7 +78,7 @@ class BrandHeader extends StatelessWidget {
   }
 }
 
-/// Home / nav CT — crisp vector mark.
+/// Home / nav mark.
 class BrandMark extends StatelessWidget {
   final double size;
   final bool elevated;

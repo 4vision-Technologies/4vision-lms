@@ -1,13 +1,11 @@
-# Optional: deploy Next.js admin when apps/web-admin changes.
-# Only runs if EC2_ADMIN_DIR secret is set (path on EC2 with the admin checkout).
+# Deploy the 4VISION TECHNOLOGIES LMS admin dashboard on the Hetzner server.
 #
-# Secrets (same EC2 as API, plus):
-#   EC2_HOST, EC2_USER, EC2_SSH_KEY
-#   EC2_ADMIN_DIR  — e.g. /home/ubuntu/lms-admin  (git repo of web-admin or monorepo)
+# Uses the same secrets as Deploy API:
+#   HETZNER_HOST, HETZNER_USER, HETZNER_SSH_KEY
 # Optional:
-#   ADMIN_GIT_REF  — branch to pull (default main)
+#   HETZNER_APP_DIR   monorepo checkout on the server (default /root/fourvisionlms-server)
 
-name: Deploy Admin (optional)
+name: Deploy Admin
 
 on:
   push:
@@ -18,56 +16,63 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-admin-ec2
+  group: deploy-admin
   cancel-in-progress: false
 
 jobs:
   deploy-admin:
-    name: Build admin on EC2
+    name: Pull, build & restart admin on server
     runs-on: ubuntu-latest
     steps:
-      - name: Skip if EC2_ADMIN_DIR not configured
-        id: check
+      - name: Check server secrets
+        id: secrets
         env:
-          ADMIN_DIR: ${{ secrets.EC2_ADMIN_DIR }}
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USER: ${{ secrets.HETZNER_USER }}
+          HETZNER_SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
         run: |
-          if [ -z "${ADMIN_DIR:-}" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::EC2_ADMIN_DIR empty — Admin deploy SKIPPED (green ≠ deployed)."
-          elif [ -z "${EC2_HOST:-}" ] || [ -z "${EC2_USER:-}" ] || [ -z "${EC2_SSH_KEY:-}" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::EC2_HOST/USER/SSH_KEY missing — Admin deploy SKIPPED."
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "Will deploy admin to ${EC2_USER}@${EC2_HOST}:${ADMIN_DIR}"
+          set -euo pipefail
+          missing=0
+          if [ -z "${HETZNER_HOST:-}" ]; then
+            echo "::error::Missing secret HETZNER_HOST (server IP or hostname)."; missing=1
           fi
-
-      - name: Deploy admin over SSH
-        if: steps.check.outputs.skip != 'true'
+          if [ -z "${HETZNER_USER:-}" ]; then
+            echo "::error::Missing secret HETZNER_USER (SSH user)."; missing=1
+          fi
+          if [ -z "${HETZNER_SSH_KEY:-}" ]; then
+            echo "::error::Missing secret HETZNER_SSH_KEY (private key)."; missing=1
+          fi
+          exit $missing
+      - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
         env:
-          ADMIN_DIR: ${{ secrets.EC2_ADMIN_DIR }}
+          REPO_DIR: ${{ secrets.HETZNER_APP_DIR }}
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          envs: ADMIN_DIR
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          envs: REPO_DIR
           script_stop: true
           command_timeout: 20m
           script: |
             set -euo pipefail
-            cd "$ADMIN_DIR"
-            if [ -d apps/web-admin ]; then
-              git pull --ff-only origin main
-              cd apps/web-admin
-            else
-              git pull --ff-only origin main
+            DIR="${REPO_DIR:-/root/fourvisionlms-server}"
+
+            if [ ! -d "$DIR/.git" ]; then
+              mkdir -p "$DIR"
+              git clone https://github.com/4vision-Technologies/4vision-lms.git "$DIR"
             fi
+
+            cd "$DIR"
+            git fetch origin
+            git checkout main
+            git pull --ff-only origin main
+
+            cd "$DIR/apps/web-admin"
             npm install
+            # NEXT_PUBLIC_API_URL is read at build time (see .env.example).
             npm run build
+
             if pm2 describe lms-admin >/dev/null 2>&1; then
               pm2 restart lms-admin --update-env
             else

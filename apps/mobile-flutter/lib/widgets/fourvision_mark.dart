@@ -15,20 +15,17 @@ class FourVisionMark extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.22),
-        child: Image.asset(
-          size >= 64 ? AppBrand.markHdAsset : AppBrand.markAsset,
+      child: Image.asset(
+        size >= 40 ? AppBrand.markHdAsset : AppBrand.markAsset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => Image.asset(
+          AppBrand.appIconAsset,
           width: size,
           height: size,
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (_, __, ___) => Image.asset(
-            AppBrand.appIconAsset,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-          ),
+          fit: BoxFit.contain,
         ),
       ),
     );

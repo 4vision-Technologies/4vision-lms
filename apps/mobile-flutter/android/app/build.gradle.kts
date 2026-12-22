@@ -3,11 +3,15 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// FCM needs google-services.json for the new Firebase project (package
+// com.fourvisiontechnologies.lms). Applied only when that file exists so the
+// app builds/runs without Firebase (push disabled until configured).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val keystoreProperties = Properties()
@@ -17,7 +21,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.fourvision.lms.mobile_flutter"
+    namespace = "com.fourvisiontechnologies.lms"
     // flutter_local_notifications requires SDK 37+
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -29,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.fourvision.lms.mobile_flutter"
+        applicationId = "com.fourvisiontechnologies.lms"
         minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = maxOf(flutter.targetSdkVersion, 37)
         versionCode = flutter.versionCode

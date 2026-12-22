@@ -2,9 +2,11 @@
  * Resolve allowed browser origins for HTTP + Socket.IO CORS.
  * Mobile clients often send no Origin — those are allowed.
  *
- * Set CORS_ORIGIN to a comma-separated list, e.g.
- *   https://lms-nu-sepia.vercel.app,http://localhost:3000
+ * Set CORS_ORIGIN to a comma-separated list of admin dashboard origins, e.g.
+ *   https://admin.example.com,http://localhost:3000
  * Escape hatch: CORS_ORIGIN=* (not recommended in production).
+ *
+ * No production hosts are hardcoded: every allowed origin comes from env.
  */
 export function parseAllowedOrigins(): string[] | true {
   const raw = (process.env.CORS_ORIGIN ?? "").trim();
@@ -18,9 +20,6 @@ export function parseAllowedOrigins(): string[] | true {
   const extras = [
     process.env.APP_URL,
     process.env.API_URL,
-    "https://lms-nu-sepia.vercel.app",
-    "https://www.4visionlms.site",
-    "https://4visionlms.site",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:3001",

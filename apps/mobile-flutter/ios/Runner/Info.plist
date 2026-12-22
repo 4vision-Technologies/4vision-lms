@@ -71,6 +71,11 @@
 	<string>4VISION TECHNOLOGIES needs gallery access to update your profile photo.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>4VISION TECHNOLOGIES may save cropped profile photos.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

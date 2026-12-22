@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { API_URL } from "@/lib/api-base";
 
 type VerifyResult =
   | {
@@ -14,13 +15,6 @@ type VerifyResult =
       fingerprint: string;
     }
   | { valid: false; message: string };
-
-const LIVE_API = "https://lms-lkza.onrender.com";
-const _rawApi = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/$/, "");
-const API_URL =
-  !_rawApi || _rawApi.includes("api.4visionlms.site")
-    ? LIVE_API
-    : _rawApi;
 
 export default function VerifyCertificatePage() {
   const params = useParams<{ code: string }>();

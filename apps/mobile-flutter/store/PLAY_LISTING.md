@@ -1,23 +1,47 @@
-# Play listing — 4VISION TECHNOLOGIES LMS
+# Play listing — 4VISION TECHNOLOGIES LMS (new listing)
 
-**Play Console app ID:** `4972643227704410547`  
-**Package:** `com.fourvision.lms.mobile_flutter`  
-**Latest release AAB:** `1.2.6 (8)` — login fail-fast + no post-auth hang (Broken Functionality fix)  
-**Previous:** `1.2.5 (7)` / `1.2.4 (6)`  
-**Privacy:** https://www.4visionlms.site/privacy  
-**Contact:** ayaz@4visiontechnologies.com  
-**API (must be online for review):** https://lms-lkza.onrender.com/health  
+> Fresh Play Console account + fresh app. Fill in the `TBD`s as you create them.
 
-### Google Play review / test logins (password for all: `4vision`)
-Use these exact emails in Play Console → App content → App access. Do not use `ak@…`.
-| Role on login screen | Email | Notes |
-|---|---|---|
-| Student | `ali@4visiontechnologies.com` | Courses, fees, tasks |
-| Staff (Teacher) | `hassan@4visiontechnologies.com` | Teaching / classes |
-| Intern | `usman@4visiontechnologies.com` | Intern track |
+| Item | Value |
+|---|---|
+| Play Console app ID | TBD (new Play Console account) |
+| Package (applicationId) | `com.fourvisiontechnologies.lms` |
+| iOS bundle ID | `com.fourvisiontechnologies.lms` |
+| Current version | `2.0.0 (1)` |
+| API health (must be online for review) | https://api.4visiontechnologies.com/health |
+| Privacy policy | TBD — point to the new admin dashboard `/privacy` page |
+| Store contact | TBD |
+
+## Before first upload
+
+1. **New Firebase project** (push notifications): add Android app with package
+   `com.fourvisiontechnologies.lms` and iOS app with bundle `com.fourvisiontechnologies.lms`.
+   - Android: put the new `google-services.json` in `apps/mobile-flutter/android/app/`.
+   - Build with the new project's values:
+     ```
+     flutter build appbundle --release \
+       --dart-define=API_BASE=https://api.4visiontechnologies.com \
+       --dart-define=FIREBASE_API_KEY=... \
+       --dart-define=FIREBASE_ANDROID_APP_ID=1:...:android:... \
+       --dart-define=FIREBASE_IOS_APP_ID=1:...:ios:... \
+       --dart-define=FIREBASE_MESSAGING_SENDER_ID=... \
+       --dart-define=FIREBASE_PROJECT_ID=... \
+       --dart-define=FIREBASE_STORAGE_BUCKET=...
+     ```
+   - API: paste a new service account JSON into `FIREBASE_SERVICE_ACCOUNT_JSON`.
+   - Without these, the app runs fine with in-app notifications only (FCM disabled).
+2. **New upload keystore** (never commit it):
+   ```
+   keytool -genkeypair -v -keystore apps/mobile-flutter/android/keystore/fourvision-technologies-upload.jks \
+     -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Put the passwords/paths in `apps/mobile-flutter/android/key.properties` (gitignored),
+   enroll in Play App Signing on first upload.
+3. **Create real accounts** in the new database (Admin → Users) and use those for
+   Play Console → App content → App access (do not hardcode credentials here).
 
 ## Console
-https://play.google.com/console/u/0/developers/8232273867127029569/app/4972643227704410547/app-dashboard
+TBD — new Play Console link after the app is created.
 
 ## Short description (≤80 chars)
 Learn, attend, pay fees, and track tasks with 4VISION TECHNOLOGIES LMS.
@@ -34,19 +58,7 @@ Learn, attend, pay fees, and track tasks with 4VISION TECHNOLOGIES LMS.
 
 Requires an active 4VISION TECHNOLOGIES LMS account. Not for public self-signup.
 
-## Status
-- [x] App created under HEPTA FILOS
-- [x] Store listing (name, short/full desc, icon, feature graphic, 4 screenshots)
-- [x] Privacy policy, Ads, Sign-in details, Content rating, Target audience (16+), Data safety
-- [x] Government / Financial / Health / Trader / Advertising ID
-- [x] Photo & video permissions declaration
-- [x] Category Education + store contact
-- [x] Closed testing Alpha: 178 countries; testers step marked complete
-- [x] Built signed AAB 1.2.2+4 without ACCESS_BACKGROUND_LOCATION / location FGS
-- [x] Internal testing updated to 1.2.2 (cleared FOREGROUND_SERVICE_LOCATION from active artifacts)
-- [x] Closed testing Alpha draft saved with only 1.2.2 — **in review** (Publishing overview)
-- [ ] Production rollout after closed testing approved
-
-## Signing
-Upload keystore is local only (gitignored):
-`apps/mobile-flutter/android/keystore/fourvision-lms-upload.jks`
+## Store assets
+- Icon: `store/play_store_512.png`
+- Feature graphic: `store/feature_graphic.png`
+- Screenshots: `store/screenshots/` (re-capture after release if UI changed)

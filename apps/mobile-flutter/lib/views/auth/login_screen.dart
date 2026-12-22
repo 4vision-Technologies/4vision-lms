@@ -239,11 +239,11 @@ class _LoginScreenState extends State<LoginScreen>
                         child: Column(
                           children: [
                             Container(
-                              width: 72,
-                              height: 72,
+                              width: 128,
+                              height: 128,
                               decoration: BoxDecoration(
-                                color: Colors.white,
                                 shape: BoxShape.circle,
+                                color: Colors.white,
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.18),
@@ -253,20 +253,9 @@ class _LoginScreenState extends State<LoginScreen>
                                 ],
                               ),
                               alignment: Alignment.center,
-                              child: const FourVisionMark(size: 44),
+                              child: const FourVisionMark(size: 92),
                             ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              AppBrand.shortName,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 10),
                             Text(
                               AppBrand.tagline,
                               textAlign: TextAlign.center,

@@ -469,7 +469,7 @@ export let internProjects: InternProject[] = [
     status: "IN_PROGRESS",
     deadline: "2026-11-20",
     techStack: "Flutter + Provider",
-    repoUrl: "https://github.com/AyaazAslam/4vision-lms",
+    repoUrl: "https://github.com/4vision-Technologies/4vision-lms",
     progressPercent: 55,
     updatedAt: "20 min ago",
   },

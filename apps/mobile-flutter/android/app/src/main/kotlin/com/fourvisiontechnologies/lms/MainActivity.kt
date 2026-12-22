@@ -1,4 +1,4 @@
-package com.fourvision.lms.mobile_flutter
+package com.fourvisiontechnologies.lms
 
 import io.flutter.embedding.android.FlutterActivity
 
