@@ -157,7 +157,7 @@ export default function AiAdminPage() {
           <p className="truncate text-xs text-slate-500">
             {data?.status.providerConfigured
               ? `${data.status.model} · ${data.status.dailyLimit}/user/day`
-              : "Local mode · set AI_API_KEY on Render"}
+              : "Local mode · set AI_API_KEY on the server"}
           </p>
         </div>
 

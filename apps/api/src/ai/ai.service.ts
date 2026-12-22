@@ -545,10 +545,10 @@ export class AiService {
       lower.includes("incorrect api key") ||
       lower.includes("(401)")
     ) {
-      return "AI_API_KEY invalid on Render — paste a fresh secret key (no quotes) and redeploy.";
+      return "AI_API_KEY invalid on the server — set a fresh secret key (no quotes) and restart the API.";
     }
     if (lower.includes("model") && lower.includes("404")) {
-      return "AI_MODEL not available — set AI_MODEL=gpt-4o-mini on Render.";
+      return "AI_MODEL not available — set a valid AI_MODEL in the server .env and restart the API.";
     }
     return "Cloud AI unavailable; used local study coach.";
   }
