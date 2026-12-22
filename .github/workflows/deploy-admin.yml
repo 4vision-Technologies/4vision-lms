@@ -1,4 +1,5 @@
-# Deploy the 4VISION TECHNOLOGIES LMS admin dashboard on the Hetzner server.
+# Auto-deploy the 4VISION TECHNOLOGIES LMS admin dashboard on main push.
+# No cron/schedule triggers — runs only on push or manual workflow_dispatch.
 #
 # Uses the same secrets as Deploy API:
 #   HETZNER_HOST, HETZNER_USER, HETZNER_SSH_KEY
@@ -15,17 +16,19 @@ on:
       - ".github/workflows/deploy-admin.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-admin
   cancel-in-progress: false
 
 jobs:
   deploy-admin:
-    name: Pull, build & restart admin on server
+    name: Build, deploy & verify admin
     runs-on: ubuntu-latest
     steps:
-      - name: Check server secrets
-        id: secrets
+      - name: Check required secrets
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
           HETZNER_USER: ${{ secrets.HETZNER_USER }}
@@ -33,49 +36,60 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          if [ -z "${HETZNER_HOST:-}" ]; then
-            echo "::error::Missing secret HETZNER_HOST (server IP or hostname)."; missing=1
-          fi
-          if [ -z "${HETZNER_USER:-}" ]; then
-            echo "::error::Missing secret HETZNER_USER (SSH user)."; missing=1
-          fi
-          if [ -z "${HETZNER_SSH_KEY:-}" ]; then
-            echo "::error::Missing secret HETZNER_SSH_KEY (private key)."; missing=1
-          fi
+          if [ -z "${HETZNER_HOST:-}" ]; then echo "::error::Missing secret HETZNER_HOST (server IP or hostname)."; missing=1; fi
+          if [ -z "${HETZNER_USER:-}" ]; then echo "::error::Missing secret HETZNER_USER (SSH user)."; missing=1; fi
+          if [ -z "${HETZNER_SSH_KEY:-}" ]; then echo "::error::Missing secret HETZNER_SSH_KEY (private key)."; missing=1; fi
           exit $missing
       - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1.2.0
         env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USER: ${{ secrets.HETZNER_USER }}
+          HETZNER_SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
           REPO_DIR: ${{ secrets.HETZNER_APP_DIR }}
-        with:
-          host: ${{ secrets.HETZNER_HOST }}
-          username: ${{ secrets.HETZNER_USER }}
-          key: ${{ secrets.HETZNER_SSH_KEY }}
-          envs: REPO_DIR
-          script_stop: true
-          command_timeout: 20m
-          script: |
-            set -euo pipefail
-            DIR="${REPO_DIR:-/root/fourvisionlms-server}"
-
-            if [ ! -d "$DIR/.git" ]; then
-              mkdir -p "$DIR"
-              git clone https://github.com/4vision-Technologies/4vision-lms.git "$DIR"
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HETZNER_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 700 ~/.ssh
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$HETZNER_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+            "$HETZNER_USER@$HETZNER_HOST" \
+            "REPO_DIR='${REPO_DIR}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          exec 9>/tmp/fourvisionlms-deploy.lock
+          flock 9
+          DIR="${REPO_DIR:-/root/fourvisionlms-server}"
+          if [ ! -d "$DIR/.git" ]; then
+            mkdir -p "$DIR"
+            git clone https://github.com/4vision-Technologies/4vision-lms.git "$DIR"
+          fi
+          cd "$DIR"
+          git fetch origin
+          git checkout main
+          git pull --ff-only origin main
+          cd "$DIR/apps/web-admin"
+          npm ci
+          # NEXT_PUBLIC_API_URL is read at build time (fallback when .env.production is absent).
+          NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-https://api.4visiontechnologies.com}" npm run build
+          if pm2 describe lms-admin >/dev/null 2>&1; then
+            pm2 restart lms-admin --update-env
+          else
+            pm2 start npm --name lms-admin -- start -- -p 3001
+          fi
+          pm2 save
+          sleep 2
+          curl -sf --retry 8 --retry-delay 2 --retry-connrefused -o /dev/null http://127.0.0.1:3001/login
+          REMOTE
+      - name: Verify live Admin
+        run: |
+          set -euo pipefail
+          for url in https://admin.4visiontechnologies.com/ https://admin.4visiontechnologies.com/login; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$url" || true)"
+            echo "$url -> HTTP $code"
+            if [ "$code" != "200" ]; then
+              echo "::error::Admin check failed for $url (HTTP $code)."
+              exit 1
             fi
-
-            cd "$DIR"
-            git fetch origin
-            git checkout main
-            git pull --ff-only origin main
-
-            cd "$DIR/apps/web-admin"
-            npm install
-            # NEXT_PUBLIC_API_URL is read at build time (see .env.example).
-            npm run build
-
-            if pm2 describe lms-admin >/dev/null 2>&1; then
-              pm2 restart lms-admin --update-env
-            else
-              pm2 start npm --name lms-admin -- start
-            fi
-            pm2 save
+          done
+          echo "Admin is live."

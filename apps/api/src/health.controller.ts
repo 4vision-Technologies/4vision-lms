@@ -20,6 +20,13 @@ export class HealthController {
   @Get()
   async check() {
     await this.prisma.$queryRaw`SELECT 1`;
-    return { ok: true, db: "up" };
+    return {
+      ok: true,
+      service: "fourvisionlms-api",
+      db: "up",
+      commit: process.env.APP_COMMIT ?? null,
+      uptimeSec: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    };
   }
 }

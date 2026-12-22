@@ -18,11 +18,13 @@ cd "$REPO_DIR"
 git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
+APP_COMMIT="$(git rev-parse --short HEAD)"
+echo "    commit: $APP_COMMIT"
 
 cd "$API_DIR"
 
-echo "==> [2/6] npm install"
-npm install
+echo "==> [2/6] npm ci"
+npm ci
 
 echo "==> [3/6] prisma generate + migrate deploy"
 npx prisma generate
@@ -32,6 +34,7 @@ echo "==> [4/6] build"
 npm run build
 
 echo "==> [5/6] PM2 restart ($PM2_NAME)"
+export APP_COMMIT
 if pm2 describe "$PM2_NAME" >/dev/null 2>&1; then
   pm2 restart "$PM2_NAME" --update-env
 else
@@ -42,9 +45,12 @@ pm2 save
 echo "==> [6/6] health check"
 sleep 2
 pm2 status "$PM2_NAME"
-curl -sf "http://127.0.0.1:${PORT}/health" && echo || \
-  echo "(health check soft-fail — check: pm2 logs $PM2_NAME --lines 40)"
-
+if ! curl -sf --retry 8 --retry-delay 2 --retry-connrefused "http://127.0.0.1:${PORT}/health"; then
+  echo
+  echo "Health check failed. Recent logs:"
+  pm2 logs "$PM2_NAME" --lines 40 --nostream || true
+  exit 1
+fi
 echo
 echo "Done. Tail logs with:"
 echo "  pm2 logs $PM2_NAME --lines 40"

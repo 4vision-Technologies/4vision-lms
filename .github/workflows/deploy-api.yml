@@ -1,9 +1,10 @@
-# Deploy the 4VISION TECHNOLOGIES LMS API to the Hetzner server.
+# Auto-deploy the 4VISION TECHNOLOGIES LMS API to the Hetzner server on main push.
+# No cron/schedule triggers — runs only on push or manual workflow_dispatch.
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
 #   HETZNER_HOST      server IP or hostname (e.g. 2.31.248.83)
 #   HETZNER_USER      SSH user (e.g. root)
-#   HETZNER_SSH_KEY   full private key (-----BEGIN ... -----END-----)
+#   HETZNER_SSH_KEY   private key of the dedicated GitHub Actions deploy key
 # Optional:
 #   HETZNER_APP_DIR   monorepo checkout on the server (default /root/fourvisionlms-server)
 #   HETZNER_PORT      API port behind nginx (default 4000)
@@ -18,17 +19,19 @@ on:
       - ".github/workflows/deploy-api.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-api
   cancel-in-progress: false
 
 jobs:
   deploy-api:
-    name: Pull, migrate, build & restart on server
+    name: Build, deploy & verify API
     runs-on: ubuntu-latest
     steps:
-      - name: Check server secrets
-        id: secrets
+      - name: Check required secrets
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
           HETZNER_USER: ${{ secrets.HETZNER_USER }}
@@ -36,38 +39,51 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          if [ -z "${HETZNER_HOST:-}" ]; then
-            echo "::error::Missing secret HETZNER_HOST (server IP or hostname)."; missing=1
-          fi
-          if [ -z "${HETZNER_USER:-}" ]; then
-            echo "::error::Missing secret HETZNER_USER (SSH user)."; missing=1
-          fi
-          if [ -z "${HETZNER_SSH_KEY:-}" ]; then
-            echo "::error::Missing secret HETZNER_SSH_KEY (private key)."; missing=1
-          fi
+          if [ -z "${HETZNER_HOST:-}" ]; then echo "::error::Missing secret HETZNER_HOST (server IP or hostname)."; missing=1; fi
+          if [ -z "${HETZNER_USER:-}" ]; then echo "::error::Missing secret HETZNER_USER (SSH user)."; missing=1; fi
+          if [ -z "${HETZNER_SSH_KEY:-}" ]; then echo "::error::Missing secret HETZNER_SSH_KEY (private key)."; missing=1; fi
           exit $missing
       - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1.2.0
         env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USER: ${{ secrets.HETZNER_USER }}
+          HETZNER_SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
           REPO_DIR: ${{ secrets.HETZNER_APP_DIR }}
           API_PORT: ${{ secrets.HETZNER_PORT }}
-        with:
-          host: ${{ secrets.HETZNER_HOST }}
-          username: ${{ secrets.HETZNER_USER }}
-          key: ${{ secrets.HETZNER_SSH_KEY }}
-          envs: REPO_DIR,API_PORT
-          script_stop: true
-          command_timeout: 20m
-          script: |
-            set -euo pipefail
-            DIR="${REPO_DIR:-/root/fourvisionlms-server}"
-            export APP_DIR="$DIR/apps/api"
-            export PORT="${API_PORT:-4000}"
-
-            if [ ! -d "$DIR/.git" ]; then
-              mkdir -p "$DIR"
-              git clone https://github.com/4vision-Technologies/4vision-lms.git "$DIR"
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HETZNER_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 700 ~/.ssh
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$HETZNER_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+            "$HETZNER_USER@$HETZNER_HOST" \
+            "REPO_DIR='${REPO_DIR}' API_PORT='${API_PORT}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          exec 9>/tmp/fourvisionlms-deploy.lock
+          flock 9
+          DIR="${REPO_DIR:-/root/fourvisionlms-server}"
+          export APP_DIR="$DIR/apps/api"
+          export PORT="${API_PORT:-4000}"
+          if [ ! -d "$DIR/.git" ]; then
+            mkdir -p "$DIR"
+            git clone https://github.com/4vision-Technologies/4vision-lms.git "$DIR"
+          fi
+          # deploy.sh pulls, installs, migrates, builds, restarts PM2 and health-checks.
+          bash "$DIR/apps/api/scripts/deploy.sh"
+          REMOTE
+      - name: Verify live API
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            body="$(curl -fsS --max-time 15 https://api.4visiontechnologies.com/health || true)"
+            echo "$body"
+            if echo "$body" | grep -q '"ok":true'; then
+              echo "API is live and healthy."
+              exit 0
             fi
-
-            # deploy.sh pulls, installs, migrates, builds, restarts PM2 and health-checks.
-            bash "$DIR/apps/api/scripts/deploy.sh"
+            sleep 5
+          done
+          echo "::error::Live API health check failed."
+          exit 1

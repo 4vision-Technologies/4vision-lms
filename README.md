@@ -1,6 +1,26 @@
 # 4VISION TECHNOLOGIES LMS
 
+[![Deploy API](https://github.com/4vision-Technologies/4vision-lms/actions/workflows/deploy-api.yml/badge.svg)](https://github.com/4vision-Technologies/4vision-lms/actions/workflows/deploy-api.yml)
+[![Deploy Admin](https://github.com/4vision-Technologies/4vision-lms/actions/workflows/deploy-admin.yml/badge.svg)](https://github.com/4vision-Technologies/4vision-lms/actions/workflows/deploy-admin.yml)
+
 Learning management system for **4VISION TECHNOLOGIES** — students, interns, teachers, and admins in one monorepo.
+
+## Live services (hosted directly on the Hetzner server)
+
+| Service | URL | Health check |
+|---------|-----|--------------|
+| Admin dashboard (Next.js) | https://admin.4visiontechnologies.com | `/login` returns 200 |
+| API (NestJS) | https://api.4visiontechnologies.com | `/health` returns `{"ok":true,"db":"up"}` |
+| Mobile app API base | https://api.4visiontechnologies.com | default `API_BASE` |
+
+## Auto-deploy (CI/CD)
+
+Pushing to `main` deploys automatically over SSH (no cron, no server-side push back to GitHub):
+
+- `apps/api/**` changes → **Deploy API** workflow pulls, `npm ci`, Prisma migrate, builds, restarts PM2 `fourvisionlms`, then verifies the live `/health`.
+- `apps/web-admin/**` changes → **Deploy Admin** workflow pulls, `npm ci`, builds with `NEXT_PUBLIC_API_URL`, restarts PM2 `lms-admin` on port 3001, then verifies the live admin URL.
+
+A green check on the badges above means the build + live health verification both passed. Required repository secrets: `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY` (optional: `HETZNER_APP_DIR`, `HETZNER_PORT`).
 
 ## Apps
 
