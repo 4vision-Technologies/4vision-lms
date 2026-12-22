@@ -32,6 +32,8 @@ npx prisma migrate deploy
 
 echo "==> [4/6] build"
 npm run build
+# Marker for GET /health so the live commit is always visible.
+printf '%s' "$APP_COMMIT" > "$API_DIR/dist/deploy-commit.txt"
 
 echo "==> [5/6] PM2 restart ($PM2_NAME)"
 export APP_COMMIT
