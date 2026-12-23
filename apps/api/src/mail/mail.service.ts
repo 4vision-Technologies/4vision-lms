@@ -1,10 +1,13 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
 
 const LMS_NAME = "4VISION TECHNOLOGIES LMS";
 const COMPANY_NAME = "4VISION TECHNOLOGIES";
+const MAIL_LOGO_CID = "lms-brand-logo";
 
 export type InviteMailInput = {
   fullName: string;
@@ -33,6 +36,7 @@ export class MailService {
   private readonly log = new Logger(MailService.name);
   private readonly transporter: Transporter | null = null;
   private readonly resendApiKey: string | null = null;
+  private readonly logoBuffer: Buffer | null = null;
 
   constructor(private readonly config: ConfigService) {
     const host = this.config.get<string>("SMTP_HOST")?.trim();
@@ -64,6 +68,45 @@ export class MailService {
 
     const resendKey = this.config.get<string>("RESEND_API_KEY")?.trim();
     this.resendApiKey = resendKey ? resendKey : null;
+
+    // Official 4VISION company mark for the email header (inline CID attachment).
+    const logoPath = [
+      join(__dirname, "..", "..", "assets", "mail-logo.png"),
+      join(process.cwd(), "assets", "mail-logo.png"),
+    ].find((p) => existsSync(p));
+    if (logoPath) {
+      try {
+        this.logoBuffer = readFileSync(logoPath);
+      } catch (e) {
+        this.log.warn(
+          `Could not read email logo asset: ${e instanceof Error ? e.message : e}`
+        );
+      }
+    }
+  }
+
+  /** Inline logo for SMTP (CID); hosted logo fallback for Resend / other providers. */
+  private logoSrc(): string {
+    if (this.transporter && this.logoBuffer) {
+      return `cid:${MAIL_LOGO_CID}`;
+    }
+    const base = (
+      this.config.get<string>("LMS_PUBLIC_URL") ??
+      "https://admin.4visiontechnologies.com"
+    ).replace(/\/$/, "");
+    return `${base}/brand/mail-logo.png`;
+  }
+
+  private logoAttachment() {
+    if (!this.transporter || !this.logoBuffer) return undefined;
+    return [
+      {
+        filename: "4vision-logo.png",
+        content: this.logoBuffer,
+        cid: MAIL_LOGO_CID,
+        contentDisposition: "inline" as const,
+      },
+    ];
   }
 
   /** Which delivery provider is currently configured. */
@@ -134,7 +177,9 @@ export class MailService {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td width="48" valign="middle">
-                    <div style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;color:#2563EB;font-weight:800;font-size:15px;line-height:44px;text-align:center;">4V</div>
+                    <div style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;padding:5px;box-sizing:border-box;text-align:center;">
+                      <img src="${this.logoSrc()}" width="34" height="34" alt="4VISION logo" style="display:block;width:34px;height:34px;border:0;outline:none;text-decoration:none;" />
+                    </div>
                   </td>
                   <td valign="middle" style="padding-left:12px;">
                     <div style="color:#FFFFFF;font-size:18px;font-weight:700;letter-spacing:-0.2px;">${COMPANY_NAME}</div>
@@ -184,6 +229,7 @@ export class MailService {
         subject: message.subject,
         text: message.text,
         html: message.html,
+        attachments: this.logoAttachment(),
       });
       this.log.log(`Email sent via SMTP to ${message.to}`);
       return;
