@@ -51,7 +51,7 @@ export function pageTitleForPath(pathname: string): {
     return { title: "Certificates", description: "Issued certificates" };
   }
   if (path.startsWith("/ai")) {
-    return { title: "AI coach", description: "Coach tips and usage" };
+    return { title: "4VISION Assistant", description: "Assistant tips and usage" };
   }
   if (path.startsWith("/inbox")) {
     return { title: "Chat inbox", description: "Support conversations" };

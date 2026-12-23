@@ -45,7 +45,7 @@ class _AiMsg {
   }
 }
 
-/// AI Study Coach — study-plan only chat with local cache + soft loading UX.
+/// 4VISION Assistant — study-plan only chat with local cache + soft loading UX.
 class AiCoachScreen extends StatefulWidget {
   final String? courseId;
 
@@ -162,8 +162,13 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
           ..addAll(list);
         if (status is Map) {
           _mode = '${status['mode'] ?? ''}';
+          final remaining = status['remainingToday'];
           final limit = status['dailyLimit'];
-          if (limit is num) _remainingToday = limit.toInt();
+          if (remaining is num) {
+            _remainingToday = remaining.toInt();
+          } else if (limit is num) {
+            _remainingToday = limit.toInt();
+          }
         }
         _loading = false;
       });
@@ -186,7 +191,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Clear chat?'),
-        content: const Text('This removes your AI Study Coach history.'),
+        content: const Text('This removes your 4VISION Assistant history.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -335,7 +340,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'AI Study Coach',
+                    '4VISION Assistant',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -645,7 +650,7 @@ class _ChatBubble extends StatelessWidget {
                     const SizedBox(width: 6),
                     const Expanded(
                       child: Text(
-                        'Coach',
+                        '4VISION Assistant',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -824,7 +829,7 @@ class _EmptyState extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         const Text(
-          'Your study-plan coach',
+          'Your 4VISION Assistant',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 22,
@@ -835,7 +840,7 @@ class _EmptyState extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'I only guide your enrolled courses — next topics, revision, quizzes, and tasks.',
+          'I only use your office course data — enrolled topics, revision, quizzes, and tasks.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,

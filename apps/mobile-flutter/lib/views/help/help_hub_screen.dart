@@ -68,7 +68,7 @@ class _HelpHubScreenState extends State<HelpHubScreen> {
           ),
         ),
       _HelpTile(
-        title: 'AI Study Coach',
+        title: '4VISION Assistant',
         subtitle: 'Study plans, explanations, quiz prep',
         icon: CupertinoIcons.sparkles,
         onTap: () => Navigator.of(context).push(

@@ -33,7 +33,7 @@ const _pages = <_OnboardPage>[
   _OnboardPage(
     title: 'Learn by building',
     body:
-        'Follow live courses, finish lectures at your pace, and get help from the AI Study Coach when you need it.',
+        'Follow live courses, finish lectures at your pace, and get help from the 4VISION Assistant when you need it.',
     scene: _SceneKind.learn,
   ),
   _OnboardPage(
@@ -539,7 +539,7 @@ class _LearnAnim extends StatelessWidget {
             children: [
               _floatingStat('Course progress', '82%', t, 0),
               const SizedBox(height: 10),
-              _floatingStat('AI Study Coach', 'Ready', t, 0.2),
+              _floatingStat('4VISION Assistant', 'Ready', t, 0.2),
               const SizedBox(height: 10),
               _floatingStat('Next lecture', 'Widgets', t, 0.4),
             ],

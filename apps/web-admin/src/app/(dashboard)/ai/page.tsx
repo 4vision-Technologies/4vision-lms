@@ -50,7 +50,7 @@ const ADMIN_PROMPTS = [
   "What should I handle first today?",
   "Summarize overdue and due fees",
   "Any open tickets needing reply?",
-  "What are students asking the AI coach?",
+  "What are students asking the 4VISION Assistant?",
 ];
 
 async function copyText(text: string) {
@@ -152,7 +152,7 @@ export default function AiAdminPage() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-            AI Study Coach
+            4VISION Assistant
           </h2>
           <p className="truncate text-xs text-slate-500">
             {data?.status.providerConfigured
@@ -225,7 +225,7 @@ export default function AiAdminPage() {
                     </h3>
                     <p className="mt-1 max-w-md text-sm text-slate-500">
                       Ask about fees, tickets, enrollments, or what students are
-                      asking the study coach.
+                      asking the 4VISION Assistant.
                     </p>
                     <div className="mt-6 flex w-full max-w-lg flex-wrap justify-center gap-2">
                       {ADMIN_PROMPTS.map((p) => (
@@ -351,7 +351,7 @@ export default function AiAdminPage() {
           <>
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
               <p className="text-xs text-slate-500">
-                Live student ↔ study coach messages
+                Live student ↔ 4VISION Assistant messages
               </p>
               <Button
                 variant="outline"
@@ -454,7 +454,7 @@ export default function AiAdminPage() {
                   >
                     {data?.status.providerConfigured
                       ? "Cloud key configured"
-                      : "Local coach only"}
+                      : "Local mode only"}
                   </Badge>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">

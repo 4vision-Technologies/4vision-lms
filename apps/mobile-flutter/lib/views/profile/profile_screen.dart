@@ -1105,7 +1105,7 @@ class ProfileScreen extends StatelessWidget {
           () => go(const FeesScreen()),
         ),
       (
-        'AI Study Coach',
+        '4VISION Assistant',
         'Study plans, explanations, quiz prep',
         CupertinoIcons.sparkles,
         () => go(const AiCoachScreen()),

@@ -33,19 +33,39 @@ export class AiService {
     return key;
   }
 
-  status() {
+  async status(userId?: string) {
     const configured = Boolean(this.readApiKey());
+    const limit = this.dailyLimit();
+    const usedToday = userId ? await this.usedToday(userId) : 0;
     return {
       enabled: true,
       providerConfigured: configured,
       model: this.config.get<string>("AI_MODEL") ?? "gpt-4o-mini",
-      dailyLimit: this.dailyLimit(),
+      dailyLimit: limit,
+      usedToday,
+      remainingToday: Math.max(0, limit - usedToday),
       mode: configured ? "llm" : "local",
     };
   }
 
+  /** Hard cap: 20 prompts per user per day (resets at midnight). */
   private dailyLimit() {
-    return Math.max(5, Number(this.config.get("AI_DAILY_LIMIT_PER_USER") ?? 40));
+    const raw = Number(this.config.get("AI_DAILY_LIMIT_PER_USER") ?? 20);
+    const n = Number.isFinite(raw) ? Math.floor(raw) : 20;
+    return Math.min(20, Math.max(1, n));
+  }
+
+  private dayStart() {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return start;
+  }
+
+  /** Server-authoritative prompt count for today (one row per user prompt). */
+  private usedToday(userId: string) {
+    return this.prisma.aiMessage.count({
+      where: { userId, role: "user", createdAt: { gte: this.dayStart() } },
+    });
   }
 
   async history(userId: string, take = 40) {
@@ -97,11 +117,11 @@ export class AiService {
         name: map.get(u.userId)?.fullName ?? null,
         email: map.get(u.userId)?.email ?? null,
       })),
-      status: this.status(),
+      status: await this.status(),
     };
   }
 
-  /** Recent student ↔ coach turns for admin visibility. */
+  /** Recent student ↔ 4VISION Assistant turns for admin visibility. */
   async adminTranscripts(take = 60) {
     const limit = Math.min(120, Math.max(10, take));
     const rows = await this.prisma.aiMessage.findMany({
@@ -243,8 +263,8 @@ export class AiService {
       "You are the 4VISION TECHNOLOGIES LMS Admin Copilot.",
       "Help SUPER_ADMIN / STAFF prioritize work using the live snapshot below.",
       "You are READ-ONLY: never claim you changed fees, enrollments, tickets, or users.",
-      "Suggest concrete next clicks: Fees, Enrollments, Chat inbox, Feedback, Courses, AI coach transcripts.",
-      "Be concise with bullets. If asked for student study tutoring, say that is the mobile Study Coach.",
+      "Suggest concrete next clicks: Fees, Enrollments, Chat inbox, Feedback, Courses, 4VISION Assistant transcripts.",
+      "Be concise with bullets. If asked for student study tutoring, say that is the mobile 4VISION Assistant.",
       "Safety: no passwords, no bulk destructive actions, no inventing student data.",
       "",
       "SNAPSHOT:",
@@ -416,14 +436,11 @@ export class AiService {
       throw new BadRequestException("Message is too long");
     }
 
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-    const usedToday = await this.prisma.aiUsageLog.count({
-      where: { userId, createdAt: { gte: dayStart }, ok: true },
-    });
-    if (usedToday >= this.dailyLimit()) {
+    const limit = this.dailyLimit();
+    const usedToday = await this.usedToday(userId);
+    if (usedToday >= limit) {
       throw new BadRequestException(
-        `Daily AI limit reached (${this.dailyLimit()}). Try again tomorrow.`
+        `Daily AI limit reached (${limit} prompts per day). Please try again tomorrow.`
       );
     }
 
@@ -495,7 +512,7 @@ export class AiService {
       return {
         reply,
         mode: provider === "local" ? "local" : "llm",
-        remainingToday: Math.max(0, this.dailyLimit() - usedToday - 1),
+        remainingToday: Math.max(0, limit - usedToday - 1),
       };
     } catch (e) {
       const err = e instanceof Error ? e.message : String(e);
@@ -523,7 +540,7 @@ export class AiService {
       return {
         reply,
         mode: "local-fallback",
-        remainingToday: Math.max(0, this.dailyLimit() - usedToday - 1),
+        remainingToday: Math.max(0, limit - usedToday - 1),
         warning: this.friendlyCloudWarning(err),
       };
     }
@@ -550,50 +567,120 @@ export class AiService {
     if (lower.includes("model") && lower.includes("404")) {
       return "AI_MODEL not available — set a valid AI_MODEL in the server .env and restart the API.";
     }
-    return "Cloud AI unavailable; used local study coach.";
+    return "Cloud AI unavailable; answered from your LMS office data.";
   }
 
   private async buildLearnerContext(userId: string, courseId?: string) {
-    const [user, enrollments, quizzes, certs] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { fullName: true, accountType: true, track: true },
-      }),
-      this.prisma.enrollment.findMany({
-        where: { userId },
-        include: { course: { select: { id: true, title: true, category: true } } },
-        take: 12,
-      }),
-      this.prisma.quizAttempt.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        take: 5,
-        include: { quiz: { select: { title: true, passPercent: true } } },
-      }),
-      this.prisma.certificate.findMany({
-        where: { userId },
-        orderBy: { issuedAt: "desc" },
-        take: 5,
-        select: { title: true, courseTitle: true, verificationCode: true },
-      }),
-    ]);
+    const [user, enrollments, progress, publishedQuizzes, quizzes, certs] =
+      await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { fullName: true, accountType: true, track: true },
+        }),
+        this.prisma.enrollment.findMany({
+          where: { userId },
+          take: 12,
+          include: {
+            course: {
+              select: {
+                id: true,
+                title: true,
+                category: true,
+                description: true,
+                sections: {
+                  orderBy: { sortOrder: "asc" },
+                  select: {
+                    title: true,
+                    topics: {
+                      orderBy: { sortOrder: "asc" },
+                      select: { id: true, title: true, minutes: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        this.prisma.topicProgress.findMany({
+          where: { userId },
+          select: { topicId: true, completed: true },
+        }),
+        this.prisma.quiz.findMany({
+          where: {
+            status: "PUBLISHED",
+            course: { enrollments: { some: { userId } } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: {
+            title: true,
+            passPercent: true,
+            maxAttempts: true,
+            course: { select: { title: true } },
+          },
+        }),
+        this.prisma.quizAttempt.findMany({
+          where: { userId },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          include: { quiz: { select: { title: true, passPercent: true } } },
+        }),
+        this.prisma.certificate.findMany({
+          where: { userId },
+          orderBy: { issuedAt: "desc" },
+          take: 5,
+          select: { title: true, courseTitle: true, verificationCode: true },
+        }),
+      ]);
+
+    const completedIds = new Set(
+      progress.filter((p) => p.completed).map((p) => p.topicId)
+    );
+
+    const courses = enrollments.map((e) => {
+      const topics = e.course.sections
+        .flatMap((s) => s.topics)
+        .slice(0, 40)
+        .map((t) => ({
+          title: t.title,
+          minutes: t.minutes,
+          completed: completedIds.has(t.id),
+        }));
+      return {
+        id: e.course.id,
+        title: e.course.title,
+        category: e.course.category,
+        description: e.course.description?.slice(0, 300) ?? null,
+        sections: e.course.sections.map((s) => s.title).slice(0, 12),
+        topics,
+        unfinishedTopics: topics
+          .filter((t) => !t.completed)
+          .map((t) => t.title),
+      };
+    });
 
     const focusCourse = courseId
-      ? enrollments.find((e) => e.courseId === courseId)?.course
+      ? courses.find((c) => c.id === courseId)
       : null;
 
     return {
       name: user?.fullName ?? "Student",
       role: user?.accountType ?? "STUDENT",
       track: user?.track ?? null,
-      courses: enrollments.map((e) => ({
-        id: e.course.id,
-        title: e.course.title,
-        category: e.course.category,
-      })),
+      courses,
       focusCourse: focusCourse
-        ? { id: focusCourse.id, title: focusCourse.title }
+        ? {
+            id: focusCourse.id,
+            title: focusCourse.title,
+            topics: focusCourse.topics.map((t) => t.title),
+          }
         : null,
+      publishedQuizzes: publishedQuizzes.map((q) => ({
+        title: q.title,
+        course: q.course.title,
+        passPercent: q.passPercent,
+        maxAttempts: q.maxAttempts,
+      })),
       recentQuizAttempts: quizzes.map((a) => ({
         quiz: a.quiz.title,
         percent: a.percent,
@@ -614,21 +701,65 @@ export class AiService {
     ).replace(/\/$/, "");
     const model = this.config.get<string>("AI_MODEL") ?? "gpt-4o-mini";
 
-    const system = [
-      "You are the 4VISION TECHNOLOGIES LMS Study Coach.",
-      "Help students and interns learn clearly, kindly, and practically.",
-      "Explain concepts, suggest revision plans, and quiz them lightly when useful.",
-      "Do not invent grades, fees, or admin actions. Do not ask for passwords.",
+    const lines: string[] = [
+      "You are the 4VISION Assistant for 4VISION TECHNOLOGIES LMS.",
+      "You are the official study assistant for this learner. Be clear, kind, and practical.",
+      "OFFICE DATA below is the ONLY source of truth about the learner, courses, topics, quizzes, and certificates.",
+      "Use ONLY the OFFICE DATA. Never invent courses, topics, quizzes, grades, fees, schedules, teachers, or any fact that is not in the OFFICE DATA.",
+      "Never add outside or extra data, external resources, or info about other institutes or courses.",
+      "If something is not in the OFFICE DATA, say it is not available in the LMS and suggest contacting the office/admin.",
+      "You may explain and quiz only the concepts that belong to the listed course topics.",
+      "Politely refuse anything unrelated to study or any inappropriate request.",
+      "Do not invent grades, fees, or admin actions. Do not ask for passwords or personal data.",
       "Keep answers concise and actionable (short paragraphs or numbered lists).",
       "Formatting: write clean mobile-friendly text. Light **bold** on key phrases is OK; avoid raw asterisk spam and # heading spam.",
+      "",
+      "OFFICE DATA:",
       `Learner: ${input.context.name} (${input.context.role})`,
-      input.context.track ? `Track: ${input.context.track}` : "",
-      input.context.focusCourse
-        ? `Focus course: ${input.context.focusCourse.title}`
-        : "",
-      `Enrolled courses: ${
-        input.context.courses.map((c) => c.title).join(", ") || "none"
-      }`,
+    ];
+    if (input.context.track) {
+      lines.push(`Track: ${input.context.track}`);
+    }
+    if (input.context.focusCourse) {
+      lines.push(`Focus course: ${input.context.focusCourse.title}`);
+      lines.push(
+        input.context.focusCourse.topics.length
+          ? `Focus course topics: ${input.context.focusCourse.topics.join("; ")}`
+          : "Focus course topics: none added in LMS yet"
+      );
+    }
+    if (input.context.courses.length) {
+      lines.push(`Enrolled courses (${input.context.courses.length}):`);
+      for (const c of input.context.courses) {
+        lines.push(
+          `• ${c.title} [${c.category}]${c.description ? ` — ${c.description}` : ""}`
+        );
+        lines.push(
+          c.topics.length
+            ? `  Topics: ${c.topics
+                .map(
+                  (t) =>
+                    `${t.title} (${t.completed ? "completed" : "unfinished"}, ${t.minutes} min)`
+                )
+                .join("; ")}`
+            : "  Topics: none added in LMS yet"
+        );
+        if (c.unfinishedTopics.length) {
+          lines.push(`  Unfinished topics: ${c.unfinishedTopics.join("; ")}`);
+        }
+      }
+    } else {
+      lines.push("Enrolled courses: none");
+    }
+    lines.push(
+      input.context.publishedQuizzes.length
+        ? `Published quizzes: ${input.context.publishedQuizzes
+            .map(
+              (q) =>
+                `${q.title} (${q.course}, pass ${q.passPercent}%, max ${q.maxAttempts} attempts)`
+            )
+            .join("; ")}`
+        : "Published quizzes: none",
       input.context.recentQuizAttempts.length
         ? `Recent quiz results: ${input.context.recentQuizAttempts
             .map(
@@ -636,10 +767,14 @@ export class AiService {
                 `${a.quiz} ${a.percent}% (${a.passed ? "passed" : "not passed"})`
             )
             .join("; ")}`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+        : "Recent quiz results: none",
+      input.context.certificates.length
+        ? `Certificates: ${input.context.certificates
+            .map((c) => `${c.title} (code ${c.verificationCode})`)
+            .join("; ")}`
+        : "Certificates: none"
+    );
+    const system = lines.join("\n");
 
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
@@ -682,7 +817,7 @@ export class AiService {
     };
   }
 
-  /** Offline / no-key coach grounded in LMS data. */
+  /** Offline / no-key 4VISION Assistant grounded in LMS office data. */
   private localCoach(
     message: string,
     context: Awaited<ReturnType<AiService["buildLearnerContext"]>>
@@ -709,11 +844,17 @@ export class AiService {
 
     if (/quiz|exam|test|mcq/.test(q)) {
       const recent = context.recentQuizAttempts[0];
+      const unfinished = context.courses.flatMap((c) =>
+        c.unfinishedTopics.map((t) => `• ${t} (${c.title})`)
+      );
       return [
         `Hi ${context.name}. For quizzes:`,
         "1. Open Help → Quizzes",
         "2. Take a published quiz for an enrolled course",
         "3. Answers are graded on the server",
+        unfinished.length
+          ? `Unfinished topics from your LMS:\n${unfinished.slice(0, 10).join("\n")}`
+          : "No unfinished topics in your enrolled courses right now.",
         recent
           ? `Your latest result: ${recent.quiz} at ${recent.percent}% (${recent.passed ? "passed" : "not passed"}).`
           : "No attempts yet — start with one short practice pass.",
@@ -721,14 +862,21 @@ export class AiService {
     }
 
     if (/plan|study|revise|revision|schedule/.test(q)) {
+      const unfinished = context.courses.flatMap((c) =>
+        c.unfinishedTopics.map((t) => `• ${t} (${c.title})`)
+      );
       return [
         `Study plan for ${context.name}:`,
         "Today (45–60 min):",
-        "1. Review one enrolled course topic",
+        unfinished.length
+          ? "1. Start with your unfinished LMS topics"
+          : "1. Review one enrolled course topic",
         "2. Write 5 flash questions for yourself",
         "3. Take or retake a quiz if available",
-        "",
-        "Your courses:",
+        unfinished.length
+          ? `\nUnfinished topics:\n${unfinished.slice(0, 10).join("\n")}`
+          : "",
+        "\nYour courses:",
         courseList,
         context.focusCourse
           ? `\nFocus first on: ${context.focusCourse.title}`
@@ -741,8 +889,8 @@ export class AiService {
     }
 
     return [
-      `Hi ${context.name}. I am your 4VISION TECHNOLOGIES study coach.`,
-      "Ask me about study plans, quiz prep, certificates, or a concept you are stuck on.",
+      `Hi ${context.name}. I am your 4VISION Assistant.`,
+      "Ask me about study plans, quiz prep, certificates, or a concept from your enrolled topics.",
       "",
       "Your courses:",
       courseList,

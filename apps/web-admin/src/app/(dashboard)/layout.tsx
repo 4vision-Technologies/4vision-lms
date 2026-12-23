@@ -75,7 +75,7 @@ const navGroups: NavGroup[] = [
     items: [
       { href: "/quizzes", label: "Quizzes", icon: ClipboardList },
       { href: "/certificates", label: "Certificates", icon: Award },
-      { href: "/ai", label: "AI coach", icon: Sparkles },
+      { href: "/ai", label: "4VISION Assistant", icon: Sparkles },
     ],
   },
   {
