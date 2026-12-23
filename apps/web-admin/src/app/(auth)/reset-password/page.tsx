@@ -3,18 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useMemo, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { resetPasswordWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { FormField } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AuthShell } from "@/components/auth/auth-shell";
 
 function ResetPasswordForm() {
   const params = useSearchParams();
@@ -58,109 +54,118 @@ function ResetPasswordForm() {
 
   if (done) {
     return (
-      <Card className="w-full max-w-md animate-fade-up">
-        <CardHeader className="text-center">
-          <CardTitle>Password updated</CardTitle>
-          <CardDescription>You can sign in with your new password.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild className="w-full">
+      <AuthShell>
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <CheckCircle2 className="h-6 w-6" />
+          </span>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
+            Password updated
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            You can sign in with your new password.
+          </p>
+          <Button asChild className="mt-6 h-11 w-full">
             <Link href="/login">Back to sign in</Link>
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <Card className="w-full max-w-md animate-fade-up">
-      <CardHeader className="text-center">
-        <CardTitle>Reset password</CardTitle>
-        <CardDescription>
+    <AuthShell>
+      <div className="mb-6 text-center">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">
+          Reset password
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
           Enter the 6-digit code from your email, then choose a new password.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="code">Reset code</Label>
-            <Input
-              id="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              minLength={6}
-              maxLength={6}
-              placeholder="6-digit code"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">New password</Label>
-            <PasswordInput
-              id="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="confirm">Confirm password</Label>
-            <PasswordInput
-              id="confirm"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-          </div>
-          {error ? (
-            <p className="text-sm text-red-600" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? "Updating…" : "Update password"}
-          </Button>
-          <Button asChild variant="secondary" className="w-full">
-            <Link href="/login">Back to sign in</Link>
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </p>
+      </div>
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <FormField label="Email" htmlFor="email">
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            className="h-11"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Reset code" htmlFor="code">
+          <Input
+            id="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            minLength={6}
+            maxLength={6}
+            placeholder="6-digit code"
+            className="h-11 tracking-[0.3em]"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          />
+        </FormField>
+        <FormField label="New password" htmlFor="password">
+          <PasswordInput
+            id="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            className="h-11"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Confirm password" htmlFor="confirm">
+          <PasswordInput
+            id="confirm"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            className="h-11"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </FormField>
+        {error ? (
+          <p
+            className="rounded-xl border border-rose-100 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-600"
+            role="alert"
+          >
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" className="h-11 w-full text-sm" disabled={busy}>
+          {busy ? "Updating…" : "Update password"}
+        </Button>
+        <Button asChild variant="secondary" className="h-11 w-full text-sm">
+          <Link href="/login">Back to sign in</Link>
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
+    <AuthShell>
       <Suspense
         fallback={
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle>Reset password</CardTitle>
-              <CardDescription>Loading…</CardDescription>
-            </CardHeader>
-          </Card>
+          <div className="space-y-4">
+            <Skeleton className="mx-auto h-6 w-40" />
+            <Skeleton className="mx-auto h-4 w-64" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+          </div>
         }
       >
         <ResetPasswordForm />
       </Suspense>
-    </div>
+    </AuthShell>
   );
 }

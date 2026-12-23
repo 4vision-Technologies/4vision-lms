@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FolderTree, MapPin, Settings, Smartphone } from "lucide-react";
+import { FolderTree, MapPin, Settings, Smartphone, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import { useSnackbar } from "@/components/ui/snackbar";
+import { Switch } from "@/components/ui/switch";
 
 type Version = {
   minVersion: string;
@@ -84,6 +86,7 @@ export default function SystemPage() {
   const [newCategory, setNewCategory] = useState("");
   const [catBusy, setCatBusy] = useState(false);
   const { show } = useSnackbar();
+  const confirm = useConfirm();
 
   function workingSet(): Set<number> {
     return new Set(
@@ -151,22 +154,20 @@ export default function SystemPage() {
         icon={Settings}
       />
 
-      <div className="glass-card max-w-2xl space-y-3 p-5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/30">
+      <div className="glass-card max-w-2xl space-y-4 p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-sm shadow-blue-600/30 ring-1 ring-inset ring-white/20">
             <FolderTree className="h-4 w-4" strokeWidth={2} />
           </span>
-          <h3 className="text-base font-bold text-slate-900">
-            Course categories
-          </h3>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Course categories
+            </h3>
+            <p className="text-xs text-slate-500">
+              These names appear under All courses on the student home.
+            </p>
+          </div>
         </div>
-        <p className="text-sm text-slate-500">
-          These names appear under All courses on the student home.
-        </p>
-        <p className="text-xs text-slate-500">
-          These names appear under All courses on the student home: All,
-          Flutter, Frontend, Dot Net, and more.
-        </p>
         <div className="flex gap-2">
           <Input
             value={newCategory}
@@ -197,22 +198,27 @@ export default function SystemPage() {
             Add
           </Button>
         </div>
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-[#EEF3FA] text-sm">
           {categories.map((c) => (
             <li
               key={c.id}
-              className="flex items-center justify-between gap-2 py-2"
+              className="flex items-center justify-between gap-2 py-2.5"
             >
-              <span className={c.active ? "font-medium" : "text-slate-400"}>
+              <span
+                className={
+                  c.active
+                    ? "font-semibold text-slate-900"
+                    : "text-slate-400"
+                }
+              >
                 {c.name}
                 {!c.active ? " (hidden)" : ""}
               </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={c.active}
+                  aria-label={c.active ? `Hide ${c.name}` : `Show ${c.name}`}
+                  onCheckedChange={() =>
                     api(`/system/categories/${c.id}`, {
                       method: "PATCH",
                       body: JSON.stringify({ active: !c.active }),
@@ -220,15 +226,21 @@ export default function SystemPage() {
                       .then(loadCategories)
                       .catch((e) => show(String(e), "error"))
                   }
-                >
-                  {c.active ? "Hide" : "Show"}
-                </Button>
+                />
                 <Button
                   type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => {
-                    if (!window.confirm(`Delete category “${c.name}”?`)) return;
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Delete ${c.name}`}
+                  title="Delete category"
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "Delete category?",
+                      message: `“${c.name}” will be removed from the student app tabs. Existing courses keep their category label.`,
+                      confirmLabel: "Delete category",
+                      tone: "danger",
+                    });
+                    if (!ok) return;
                     api(`/system/categories/${c.id}`, { method: "DELETE" })
                       .then(() => {
                         show("Category deleted");
@@ -237,30 +249,34 @@ export default function SystemPage() {
                       .catch((e) => show(String(e), "error"));
                   }}
                 >
-                  Delete
+                  <Trash2 className="h-4 w-4 text-rose-500" />
                 </Button>
               </div>
             </li>
           ))}
           {categories.length === 0 ? (
-            <li className="py-3 text-slate-500">No categories yet</li>
+            <li className="py-4 text-center text-sm text-slate-500">
+              No categories yet
+            </li>
           ) : null}
         </ul>
       </div>
 
-      <div className="glass-card max-w-2xl space-y-3 p-5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/30">
+      <div className="glass-card max-w-2xl space-y-4 p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-sm shadow-blue-600/30 ring-1 ring-inset ring-white/20">
             <MapPin className="h-4 w-4" strokeWidth={2} />
           </span>
-          <h3 className="text-base font-bold text-slate-900">
-            Office attendance
-          </h3>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Office attendance
+            </h3>
+            <p className="text-xs text-slate-500">
+              Static pin, check-in only inside radius, once/day arrival
+              reminder, auto check-out at shift end
+            </p>
+          </div>
         </div>
-        <p className="text-sm text-slate-500">
-          Static pin, check-in only inside radius, once/day arrival reminder,
-          auto check-out at shift end
-        </p>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label>Latitude</Label>
@@ -318,8 +334,11 @@ export default function SystemPage() {
               ["Intern", "internStartTime", "internEndTime"],
             ] as const
           ).map(([label, startKey, endKey]) => (
-            <div key={label} className="space-y-2 rounded-xl border border-slate-100 p-3">
-              <p className="text-sm font-semibold">{label} shift</p>
+            <div
+              key={label}
+              className="space-y-2 rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] p-3"
+            >
+              <p className="text-sm font-semibold text-slate-900">{label} shift</p>
               <div className="space-y-1">
                 <Label className="text-xs">Start</Label>
                 <Input
@@ -343,8 +362,10 @@ export default function SystemPage() {
             </div>
           ))}
         </div>
-        <div className="space-y-2 rounded-xl border border-slate-100 p-3">
-          <p className="text-sm font-semibold">Staff working days</p>
+        <div className="space-y-2 rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] p-3">
+          <p className="text-sm font-semibold text-slate-900">
+            Staff working days
+          </p>
           <p className="text-xs text-slate-500">
             Default Sun–Fri (48h/week at 8h/day). Unchecked days are weekly off.
           </p>
@@ -356,10 +377,10 @@ export default function SystemPage() {
                   key={d.v}
                   type="button"
                   onClick={() => toggleWorkingDay(d.v)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     on
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-100 text-slate-500"
+                      ? "bg-[#2563EB] text-white shadow-sm shadow-blue-600/30"
+                      : "border border-[#DCE6F5] bg-white text-slate-500 hover:border-blue-200 hover:text-blue-700"
                   }`}
                 >
                   {d.label}
@@ -399,8 +420,8 @@ export default function SystemPage() {
         >
           Save attendance settings
         </Button>
-        <div className="space-y-2 border-t border-slate-100 pt-4">
-          <p className="text-sm font-semibold">Public holidays</p>
+        <div className="space-y-2 border-t border-[#EAF1FA] pt-4">
+          <p className="text-sm font-semibold text-slate-900">Public holidays</p>
           <div className="flex flex-wrap gap-2">
             <Input
               type="date"
@@ -442,18 +463,18 @@ export default function SystemPage() {
               Add
             </Button>
           </div>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1.5 text-sm">
             {holidays.map((h) => (
               <li
                 key={h.id}
-                className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2"
+                className="flex items-center justify-between rounded-xl border border-[#EEF3FA] bg-[#FAFCFF] px-3 py-2"
               >
-                <span>
+                <span className="text-slate-700">
                   {h.date} — {h.label}
                 </span>
                 <button
                   type="button"
-                  className="text-xs font-semibold text-rose-600"
+                  className="text-xs font-semibold text-rose-600 hover:underline"
                   onClick={() => {
                     api(`/system/holidays/${h.id}`, { method: "DELETE" })
                       .then(() => {
@@ -476,14 +497,19 @@ export default function SystemPage() {
         </div>
       </div>
 
-      <div className="glass-card max-w-2xl space-y-3 p-5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/30">
+      <div className="glass-card max-w-2xl space-y-4 p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-sm shadow-blue-600/30 ring-1 ring-inset ring-white/20">
             <Smartphone className="h-4 w-4" strokeWidth={2} />
           </span>
-          <h3 className="text-base font-bold text-slate-900">
-            Android force-update
-          </h3>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Android force-update
+            </h3>
+            <p className="text-xs text-slate-500">
+              Minimum supported app version and update prompt
+            </p>
+          </div>
         </div>
         <div className="space-y-1.5">
           <Label>Minimum version</Label>
@@ -521,16 +547,20 @@ export default function SystemPage() {
             }
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <div className="flex items-center justify-between rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Force update</p>
+            <p className="text-xs text-slate-500">
+              Users below the minimum version must update before continuing
+            </p>
+          </div>
+          <Switch
             checked={version.forceUpdate}
-            onChange={(e) =>
-              setVersion({ ...version, forceUpdate: e.target.checked })
+            onCheckedChange={(checked) =>
+              setVersion({ ...version, forceUpdate: checked })
             }
           />
-          Force update
-        </label>
+        </div>
         <Button
           onClick={() =>
             api("/system/app-version", {

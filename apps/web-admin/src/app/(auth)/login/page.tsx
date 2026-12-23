@@ -1,12 +1,14 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { loginAdmin } from "@/lib/api";
 
 export default function LoginPage() {
@@ -51,56 +53,68 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
-      <Card className="w-full max-w-md animate-fade-up">
-        <CardHeader className="items-center text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/fourvision_logo.png"
-            alt="4VISION TECHNOLOGIES"
-            className="mb-3 h-36 w-auto max-w-[220px] object-contain"
+    <AuthShell
+      footer={
+        <>
+          Access is restricted to authorized staff.{" "}
+          <Link href="/privacy" className="font-medium text-blue-700 hover:underline">
+            Privacy Policy
+          </Link>
+        </>
+      }
+    >
+      <div className="mb-6 text-center">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">
+          Admin sign in
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Sign in with your 4VISION admin credentials.
+        </p>
+      </div>
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <FormField label="Email" htmlFor="email">
+          <Input
+            id="email"
+            type="email"
+            placeholder="you@4visiontechnologies.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            className="h-11"
+            required
           />
-          <CardTitle>4VISION TECHNOLOGIES LMS</CardTitle>
-          <CardDescription>Admin sign in</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-4" onSubmit={onSubmit}>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="password">Password</Label>
-                <span
-                  className="cursor-default text-xs font-medium text-slate-400"
-                  title="Self-service reset is locked. Set passwords from the Users dashboard."
-                >
-                  Forgot password? (Coming soon)
-                </span>
-              </div>
-              <PasswordInput
-                id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-              />
-            </div>
-            {error ? <p className="text-sm text-red-600">{error}</p> : null}
-            <Button className="w-full" type="submit" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+        </FormField>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="password">Password</Label>
+            <span
+              className="cursor-default text-xs font-medium text-slate-400"
+              title="Self-service reset is locked. Set passwords from the Users dashboard."
+            >
+              Forgot password? (Coming soon)
+            </span>
+          </div>
+          <PasswordInput
+            id="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            className="h-11"
+            required
+          />
+        </div>
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-rose-100 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-600"
+          >
+            {error}
+          </p>
+        ) : null}
+        <Button className="h-11 w-full text-sm" type="submit" disabled={loading}>
+          {loading ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

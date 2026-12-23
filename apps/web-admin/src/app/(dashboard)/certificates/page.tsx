@@ -6,19 +6,20 @@ import {
   Award,
   CheckCircle2,
   ExternalLink,
-  Search,
   ShieldCheck,
-  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   PaginationBar,
   SortHeader,
   TableEmptyRow,
+  TableSkeletonRows,
 } from "@/components/ui/data-table";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { api } from "@/lib/api";
@@ -44,12 +45,11 @@ type UserRow = {
 type Course = { id: string; title: string };
 
 const PAGE_SIZE = 8;
-const selectClass =
-  "h-10 w-full rounded-xl border border-[#DCE6F5] bg-white px-3.5 text-sm text-slate-800 shadow-sm shadow-slate-900/[0.02] transition-colors hover:border-blue-200 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10";
 
 export default function CertificatesPage() {
   const { show } = useSnackbar();
   const [rows, setRows] = useState<Cert[]>([]);
+  const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<UserRow[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [userId, setUserId] = useState("");
@@ -82,6 +82,8 @@ export default function CertificatesPage() {
       const msg = e instanceof Error ? e.message : "Failed to load";
       setError(msg);
       show(msg, "error");
+    } finally {
+      setLoading(false);
     }
   }, [show]);
 
@@ -176,8 +178,7 @@ export default function CertificatesPage() {
       >
         <div className="space-y-1.5">
           <Label>Student</Label>
-          <select
-            className={selectClass}
+          <NativeSelect
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             required
@@ -187,12 +188,11 @@ export default function CertificatesPage() {
                 {s.fullName || s.name || s.email}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="space-y-1.5">
           <Label>Course</Label>
-          <select
-            className={selectClass}
+          <NativeSelect
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
             required
@@ -202,7 +202,7 @@ export default function CertificatesPage() {
                 {c.title}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <Button type="submit" disabled={busy} className="w-full md:w-auto">
           {busy ? "Issuing…" : "Issue certificate"}
@@ -211,63 +211,59 @@ export default function CertificatesPage() {
 
       <div className="glass-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#EEF3FA] p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search recipient, course, or code…"
-              className="pl-9 pr-9"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
-          <select
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search recipient, course, or code…"
+            className="w-full sm:max-w-xs"
+          />
+          <NativeSelect
             value={sort}
             onChange={(e) =>
               setSort(e.target.value as "newest" | "oldest" | "name")
             }
             aria-label="Sort certificates"
-            className="h-9 w-full rounded-xl border border-[#DCE6F5] bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 sm:w-auto"
+            wrapperClassName="w-full sm:w-auto sm:min-w-[168px]"
+            className="h-9 text-xs font-semibold text-slate-700"
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="name">Recipient A–Z</option>
-          </select>
+          </NativeSelect>
         </div>
 
         <div className="table-scroll">
           <table className="w-full text-left text-sm">
-            <thead>
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
                 <SortHeader
                   label="Recipient"
+                  className="font-semibold"
                   active={sort === "name"}
                   dir="asc"
                   onSort={() => setSort("name")}
                 />
-                <th className="px-5 py-3">Course</th>
-                <th className="px-5 py-3">Code</th>
+                <th className="px-5 py-3 font-semibold">Course</th>
+                <th className="px-5 py-3 font-semibold">Code</th>
                 <SortHeader
                   label="Issued"
+                  className="font-semibold"
                   active={sort === "newest" || sort === "oldest"}
                   dir={sort === "oldest" ? "asc" : "desc"}
                   onSort={() => setSort(sort === "newest" ? "oldest" : "newest")}
                 />
-                <th className="px-5 py-3">Verify</th>
+                <th className="px-5 py-3 font-semibold">Verify</th>
               </tr>
             </thead>
             <tbody>
+              {loading && rows.length === 0 ? (
+                <TableSkeletonRows rows={4} cols={5} />
+              ) : null}
               {visible.map((r) => (
-                <tr key={r.id}>
+                <tr
+                  key={r.id}
+                  className="border-t border-[#EEF3FA] transition-colors hover:bg-[#F8FBFF]"
+                >
                   <td className="px-5 py-3.5">
                     <p className="font-semibold text-slate-900">
                       {r.recipientName}
@@ -309,7 +305,7 @@ export default function CertificatesPage() {
                   </td>
                 </tr>
               ))}
-              {visible.length === 0 ? (
+              {visible.length === 0 && !loading ? (
                 <TableEmptyRow
                   colSpan={5}
                   icon={Award}

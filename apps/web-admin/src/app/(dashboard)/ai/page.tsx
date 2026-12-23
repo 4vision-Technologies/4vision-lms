@@ -6,6 +6,10 @@ import { Copy, RefreshCw, Sparkles, MessagesSquare, BarChart3 } from "lucide-rea
 import { AiRichText, plainAiText } from "@/components/ai-rich-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FilterPills } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard } from "@/components/ui/stat-card";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -147,59 +151,40 @@ export default function AiAdminPage() {
   }
 
   return (
-    <div className="page-enter flex h-[calc(100dvh-7.25rem)] min-h-[520px] flex-col overflow-hidden">
-      {/* Compact top bar — no tall page header stack */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-            4VISION Assistant
-          </h2>
-          <p className="truncate text-xs text-slate-500">
-            {data?.status.providerConfigured
-              ? `${data.status.model} · ${data.status.dailyLimit}/user/day`
-              : "Local mode · set AI_API_KEY on the server"}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-          {(
-            [
-              { id: "copilot", label: "Copilot", icon: Sparkles },
-              { id: "transcripts", label: "Student chats", icon: MessagesSquare },
-              { id: "stats", label: "Stats", icon: BarChart3 },
-            ] as const
-          ).map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                  active
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-50"
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="page-enter flex h-[calc(100dvh-12.5rem)] min-h-[520px] flex-col overflow-hidden">
+      <PageHeader
+        className="mb-4 shrink-0"
+        icon={Sparkles}
+        title="4VISION Assistant"
+        description={
+          data?.status.providerConfigured
+            ? `${data.status.model} · ${data.status.dailyLimit}/user/day`
+            : "Local mode · set AI_API_KEY on the server"
+        }
+        actions={
+          <FilterPills
+            options={[
+              { id: "copilot", label: "Copilot" },
+              { id: "transcripts", label: "Student chats" },
+              { id: "stats", label: "Stats" },
+            ]}
+            value={tab}
+            onChange={(id) => setTab(id as TabId)}
+          />
+        }
+      />
 
       {error ? (
-        <p className="mb-2 shrink-0 text-sm text-red-600">{error}</p>
+        <p className="mb-3 shrink-0 rounded-xl border border-rose-100 bg-rose-50 px-3.5 py-2 text-sm text-rose-600">
+          {error}
+        </p>
       ) : null}
 
       {/* Single pane — ChatGPT style */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E4ECF7] bg-white shadow-card">
         {tab === "copilot" ? (
           <>
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#EAF1FA] px-4 py-2.5">
               <p className="text-xs text-slate-500">
                 Read-only ops helper — never changes fees or tickets itself.
               </p>
@@ -234,7 +219,7 @@ export default function AiAdminPage() {
                           type="button"
                           disabled={sending}
                           onClick={() => void askAssist(p)}
-                          className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-left text-xs font-medium text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
+                          className="rounded-full border border-[#E4ECF7] bg-white px-3.5 py-2 text-left text-xs font-medium text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
                         >
                           {p}
                         </button>
@@ -255,7 +240,7 @@ export default function AiAdminPage() {
                           )}
                         >
                           {!isUser ? (
-                            <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+                            <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-sm shadow-blue-600/30">
                               <Sparkles className="h-4 w-4" />
                             </div>
                           ) : null}
@@ -263,8 +248,8 @@ export default function AiAdminPage() {
                             className={cn(
                               "max-w-[min(100%,36rem)] rounded-2xl px-4 py-3",
                               isUser
-                                ? "rounded-br-md bg-blue-600 text-white"
-                                : "rounded-bl-md border border-slate-200 bg-slate-50 text-slate-800"
+                                ? "rounded-br-md bg-[#2563EB] text-white"
+                                : "rounded-bl-md border border-[#E4ECF7] bg-[#F8FBFF] text-slate-800"
                             )}
                           >
                             {!isUser ? (
@@ -302,10 +287,10 @@ export default function AiAdminPage() {
                     })}
                     {sending ? (
                       <div className="flex gap-3">
-                        <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+                        <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-sm shadow-blue-600/30">
                           <Sparkles className="h-4 w-4" />
                         </div>
-                        <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
+                        <div className="rounded-2xl rounded-bl-md border border-[#E4ECF7] bg-[#F8FBFF] px-4 py-3 text-xs font-medium text-slate-500">
                           Thinking…
                         </div>
                       </div>
@@ -318,14 +303,14 @@ export default function AiAdminPage() {
 
             <form
               onSubmit={onSubmit}
-              className="shrink-0 border-t border-slate-100 bg-white px-4 py-3"
+              className="shrink-0 border-t border-[#EAF1FA] bg-white px-4 py-3"
             >
               <div className="mx-auto flex w-full max-w-3xl gap-2">
                 <Textarea
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Message Admin Copilot…"
-                  className="min-h-[48px] max-h-32 flex-1 resize-none rounded-2xl border-slate-200 bg-slate-50 px-4 py-3"
+                  className="min-h-[48px] max-h-32 flex-1 resize-none rounded-2xl bg-[#F8FBFF] px-4 py-3"
                   rows={1}
                   disabled={sending}
                   onKeyDown={(e) => {
@@ -349,7 +334,7 @@ export default function AiAdminPage() {
 
         {tab === "transcripts" ? (
           <>
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#EAF1FA] px-4 py-2.5">
               <p className="text-xs text-slate-500">
                 Live student ↔ 4VISION Assistant messages
               </p>
@@ -361,21 +346,37 @@ export default function AiAdminPage() {
                   void load();
                 }}
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loadingTx && "animate-spin")} />
                 Refresh
               </Button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-5">
-                {loadingTx && transcripts.length === 0 ? (
-                  <p className="py-16 text-center text-sm text-slate-500">
-                    Loading…
-                  </p>
-                ) : null}
+                {loadingTx && transcripts.length === 0
+                  ? Array.from({ length: 4 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="space-y-2 rounded-2xl border border-[#E4ECF7] bg-white p-4"
+                      >
+                        <Skeleton className="h-3.5 w-1/3" />
+                        <Skeleton className="h-3 w-full" />
+                        <Skeleton className="h-3 w-4/5" />
+                      </div>
+                    ))
+                  : null}
                 {!loadingTx && transcripts.length === 0 ? (
-                  <p className="py-16 text-center text-sm text-slate-500">
-                    No student chats yet
-                  </p>
+                  <div className="flex flex-col items-center gap-2 py-16 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F4F8FE] text-slate-400">
+                      <MessagesSquare className="h-5 w-5" />
+                    </span>
+                    <p className="text-sm font-semibold text-slate-900">
+                      No student chats yet
+                    </p>
+                    <p className="max-w-xs text-xs text-slate-500">
+                      Messages students send to the 4VISION Assistant will show
+                      up here.
+                    </p>
+                  </div>
                 ) : null}
                 {[...transcripts].reverse().map((t) => {
                   const student = t.role === "user";
@@ -386,7 +387,7 @@ export default function AiAdminPage() {
                         "rounded-2xl border px-4 py-3",
                         student
                           ? "border-blue-100 bg-blue-50/60"
-                          : "border-slate-200 bg-slate-50"
+                          : "border-[#E4ECF7] bg-[#F8FBFF]"
                       )}
                     >
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -438,12 +439,31 @@ export default function AiAdminPage() {
         {tab === "stats" ? (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <StatCard
+                  label="Total requests"
+                  value={data?.totalAllTime ?? "—"}
+                  icon={Sparkles}
+                  tone="blue"
+                  loading={!data && !error}
+                />
+                <StatCard
+                  label="Requests (7 days)"
+                  value={data?.weekRequests ?? "—"}
+                  hint={
+                    (data?.weekFailures ?? 0) > 0
+                      ? `${data?.weekFailures} provider failures this week`
+                      : undefined
+                  }
+                  icon={BarChart3}
+                  tone="emerald"
+                  loading={!data && !error}
+                />
+                <div className="rounded-2xl border border-[#E4ECF7] bg-white p-4 shadow-sm shadow-slate-900/[0.03]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
                     Mode
                   </p>
-                  <p className="mt-1 text-lg font-semibold capitalize text-slate-900">
+                  <p className="num mt-1.5 text-2xl font-bold capitalize tracking-tight text-slate-900">
                     {data?.status.mode ?? "—"}
                   </p>
                   <Badge
@@ -457,33 +477,22 @@ export default function AiAdminPage() {
                       : "Local mode only"}
                   </Badge>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                    Requests (7 days)
-                  </p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">
-                    {data?.weekRequests ?? "—"}
-                  </p>
-                  {(data?.weekFailures ?? 0) > 0 ? (
-                    <p className="mt-2 text-xs text-amber-700">
-                      {data?.weekFailures} provider failures this week
-                    </p>
-                  ) : null}
-                </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <h3 className="font-semibold text-slate-900">Top users (7 days)</h3>
+              <div className="glass-card p-4">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Top users (7 days)
+                </h3>
                 <ul className="mt-3 space-y-2 text-sm">
                   {(data?.topUsers ?? []).map((u) => (
                     <li
                       key={u.userId}
-                      className="flex justify-between gap-3 border-t border-slate-100 pt-2"
+                      className="flex justify-between gap-3 border-t border-[#EEF3FA] pt-2"
                     >
                       <span className="truncate text-slate-700">
                         {u.name || u.email || u.userId}
                       </span>
-                      <span className="font-semibold text-slate-900">{u.count}</span>
+                      <span className="num font-semibold text-slate-900">{u.count}</span>
                     </li>
                   ))}
                   {(data?.topUsers.length ?? 0) === 0 ? (

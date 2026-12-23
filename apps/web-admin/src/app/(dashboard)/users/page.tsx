@@ -23,7 +23,16 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { SearchInput } from "@/components/ui/search-input";
+import { NativeSelect } from "@/components/ui/native-select";
+import {
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
 import { cacheGet, cacheGetSync, cacheSet } from "@/lib/local-db";
+
+const USERS_PAGE_SIZE = 12;
 
 const USERS_CACHE_KEY = "lms_cache_users_v1";
 
@@ -146,12 +155,7 @@ function userMatchesCourse(u: UserRow, courseId: string): boolean {
 }
 
 function tabChip(active: boolean) {
-  return cn(
-    "rounded-full px-3.5 py-1.5 text-sm font-medium transition",
-    active
-      ? "bg-[#2563EB] text-white"
-      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-  );
+  return cn("pill-tab", active ? "pill-tab-active" : "pill-tab-idle");
 }
 
 function UsersPageInner() {
@@ -174,6 +178,7 @@ function UsersPageInner() {
   const [q, setQ] = useState(qFromUrl);
   const [roleTab, setRoleTab] = useState<RoleTab>("ALL");
   const [courseTab, setCourseTab] = useState("all");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async (searchQ?: string) => {
     setLoading(true);
@@ -308,6 +313,20 @@ function UsersPageInner() {
     if (roleTab !== "STUDENT" && roleTab !== "STAFF") return roleFiltered;
     return roleFiltered.filter((u) => userMatchesCourse(u, courseTab));
   }, [roleFiltered, roleTab, courseTab]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [roleTab, courseTab, q]);
+
+  const userPageCount = Math.max(
+    1,
+    Math.ceil(visibleUsers.length / USERS_PAGE_SIZE)
+  );
+  const safeUserPage = Math.min(page, userPageCount);
+  const pagedUsers = visibleUsers.slice(
+    (safeUserPage - 1) * USERS_PAGE_SIZE,
+    safeUserPage * USERS_PAGE_SIZE
+  );
 
   function selectRole(next: RoleTab) {
     setRoleTab(next);
@@ -448,11 +467,11 @@ function UsersPageInner() {
               void load(q);
             }}
           >
-            <Input
+            <SearchInput
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={setQ}
               placeholder="Search name, email or phone"
-              className="h-10 rounded-lg bg-white"
+              className="sm:w-72"
             />
             <Button type="submit" variant="secondary">
               Search
@@ -580,10 +599,9 @@ function UsersPageInner() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="new-user-type">User type</Label>
-            <select
+            <NativeSelect
               id="new-user-type"
               name="new-user-account-type"
-              className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               value={form.accountType}
               onChange={(e) =>
                 setField(
@@ -597,7 +615,7 @@ function UsersPageInner() {
                   {roleLabel(t)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="new-user-track">
@@ -634,9 +652,8 @@ function UsersPageInner() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="student-batch">Batch</Label>
-              <select
+              <NativeSelect
                 id="student-batch"
-                className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 value={form.batchId}
                 onChange={(e) => setField("batchId", e.target.value)}
               >
@@ -648,7 +665,7 @@ function UsersPageInner() {
                     {b.departmentName ? ` (${b.departmentName})` : ""}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               {batchOptions.length === 0 ? (
                 <p className="text-xs text-slate-500">
                   No batches found. Create batches in the system first.
@@ -729,9 +746,8 @@ function UsersPageInner() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="student-payment-type">Payment type</Label>
-                <select
+                <NativeSelect
                   id="student-payment-type"
-                  className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                   value={studentFee.paymentType}
                   onChange={(e) =>
                     setStudentFee((p) => ({
@@ -745,7 +761,7 @@ function UsersPageInner() {
                       {t.replace(/_/g, " ")}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="student-fee-start">Fee start date</Label>
@@ -920,22 +936,40 @@ function UsersPageInner() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50/80 text-slate-500">
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
-                <th className="px-5 py-3 font-medium">Full name</th>
-                <th className="px-5 py-3 font-medium">Email</th>
-                <th className="px-5 py-3 font-medium">Role</th>
-                <th className="px-5 py-3 font-medium">
+                <th className="px-5 py-3 font-semibold">Full name</th>
+                <th className="px-5 py-3 font-semibold">Email</th>
+                <th className="px-5 py-3 font-semibold">Role</th>
+                <th className="px-5 py-3 font-semibold">
                   {roleTab === "STAFF" ? "Teaches" : "Assigned course(s)"}
                 </th>
-                <th className="px-5 py-3 font-medium">Batch</th>
-                <th className="px-5 py-3 font-medium">Progress</th>
-                <th className="px-5 py-3 font-medium">Enrollment</th>
-                <th className="px-5 py-3 font-medium">Account status</th>
+                <th className="px-5 py-3 font-semibold">Batch</th>
+                <th className="px-5 py-3 font-semibold">Progress</th>
+                <th className="px-5 py-3 font-semibold">Enrollment</th>
+                <th className="px-5 py-3 font-semibold">Account status</th>
+                <th className="px-5 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {visibleUsers.map((u) => {
+              {loading && items.length === 0 ? (
+                <TableSkeletonRows rows={6} cols={9} />
+              ) : visibleUsers.length === 0 ? (
+                <TableEmptyRow
+                  colSpan={9}
+                  title={
+                    error ? "Could not load users" : "No users in this category"
+                  }
+                  description={
+                    error
+                      ? "Check your connection and refresh the list."
+                      : roleTab !== "ALL" || courseTab !== "all"
+                        ? "Try another role or clear the course filter."
+                        : "Create the first user with the form above."
+                  }
+                />
+              ) : (
+                pagedUsers.map((u) => {
                 const display = u.name || u.fullName || u.email;
                 const batch = displayOrNone(u.batch || u.batchName);
                 const coursesLabel = assignedCourseLabel(u);
@@ -1000,22 +1034,28 @@ function UsersPageInner() {
                         {accountStatusLabel(u.status)}
                       </Badge>
                     </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <Link
+                        href={`/users/${u.id}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E4ECF7] bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        View
+                      </Link>
+                    </td>
                   </tr>
                 );
-              })}
-              {!loading && visibleUsers.length === 0 && !error ? (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="px-5 py-8 text-center text-slate-500"
-                  >
-                    No users in this category
-                  </td>
-                </tr>
-              ) : null}
+              })
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safeUserPage}
+          pageCount={userPageCount}
+          total={visibleUsers.length}
+          pageSize={USERS_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
       <CredentialsModal

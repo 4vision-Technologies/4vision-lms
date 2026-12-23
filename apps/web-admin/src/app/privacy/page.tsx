@@ -12,16 +12,32 @@ const UPDATED = "28 November 2026";
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-800">
-      <article className="mx-auto max-w-2xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
-        <header className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-            4VISION TECHNOLOGIES LMS
-          </p>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+    <main className="relative min-h-screen overflow-hidden bg-[#F4F7FC] px-4 py-10 text-slate-800">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-blue-500/10 blur-3xl"
+      />
+      <article className="relative mx-auto max-w-2xl space-y-6 rounded-3xl border border-[#E4ECF7] bg-white p-6 shadow-card sm:p-10">
+        <header className="space-y-3 border-b border-[#EAF1FA] pb-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E4ECF7] bg-white shadow-sm shadow-blue-600/10">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/fourvision_mark.png"
+                alt="4VISION TECHNOLOGIES"
+                className="h-7 w-7 object-contain"
+              />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-blue-600">
+                4VISION TECHNOLOGIES LMS
+              </p>
+              <p className="text-xs text-slate-500">Last updated: {UPDATED}</p>
+            </div>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Privacy Policy
           </h1>
-          <p className="text-sm text-slate-500">Last updated: {UPDATED}</p>
         </header>
 
         <p className="text-sm leading-relaxed text-slate-700">
@@ -141,8 +157,12 @@ export default function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <footer className="border-t border-slate-100 pt-4 text-sm text-slate-500">
-          <Link href="/login" className="text-blue-700 hover:underline">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAF1FA] pt-5 text-sm text-slate-500">
+          <span>© 4VISION TECHNOLOGIES LMS</span>
+          <Link
+            href="/login"
+            className="font-semibold text-blue-700 hover:underline"
+          >
             Admin sign-in
           </Link>
         </footer>

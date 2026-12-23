@@ -37,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { PageEnter } from "@/components/ui/page-enter";
 import { RealtimeBridge } from "@/components/ui/realtime-bridge";
 import { SnackbarProvider } from "@/components/ui/snackbar";
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { NotificationsProvider } from "@/components/ui/notifications-provider";
 import { NotificationsBell } from "@/components/ui/notifications-bell";
 import {
@@ -410,6 +411,7 @@ export default function DashboardLayout({
 
   return (
     <SnackbarProvider>
+      <ConfirmProvider>
       <NotificationsProvider>
         <AdminActivityProvider>
           <RealtimeBridge />
@@ -608,6 +610,7 @@ export default function DashboardLayout({
           </div>
         </AdminActivityProvider>
       </NotificationsProvider>
+      </ConfirmProvider>
     </SnackbarProvider>
   );
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { readListCache, writeListCache } from "@/lib/list-cache";
 import { FeeStatusBadge } from "@/lib/fee-display";
@@ -14,12 +14,17 @@ import {
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
+import {
+  FilterPills,
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
 
 const CACHE_KEY = "lms_cache_students_v2";
 const PAGE_SIZE = 25;
@@ -266,6 +271,7 @@ function StudentsPageInner() {
               disabled={loading}
               onClick={() => refresh().catch((e) => show(String(e)))}
             >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
               {loading ? "Refreshing…" : "Refresh"}
             </Button>
           </div>
@@ -279,32 +285,20 @@ function StudentsPageInner() {
       ) : null}
 
       <div className="glass-card space-y-4 p-5">
-        <Input
+        <SearchInput
           placeholder="Search name, email, or phone…"
           value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          className="max-w-md rounded-xl border-blue-100 bg-[#F8FBFF]"
+          onChange={setSearchInput}
+          className="max-w-md"
         />
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((t) => {
-            const active = courseParam === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => selectCourse(t.id)}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm font-semibold transition",
-                  active
-                    ? "bg-[#2563EB] text-white shadow-sm shadow-blue-600/25"
-                    : "border border-blue-100 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-700"
-                )}
-              >
-                {t.id === "all" ? t.title : tabLabel(t)}
-              </button>
-            );
-          })}
-        </div>
+        <FilterPills
+          options={tabs.map((t) => ({
+            id: t.id,
+            label: t.id === "all" ? t.title : tabLabel(t),
+          }))}
+          value={courseParam}
+          onChange={selectCourse}
+        />
       </div>
 
       <div className="glass-card table-scroll overflow-hidden">
@@ -319,43 +313,36 @@ function StudentsPageInner() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-blue-50/60 text-slate-500">
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
-                <th className="px-5 py-3 font-medium">Student</th>
-                <th className="px-5 py-3 font-medium">Contact</th>
-                <th className="px-5 py-3 font-medium">Course(s)</th>
-                <th className="px-5 py-3 font-medium">Batch</th>
-                <th className="px-5 py-3 font-medium">Enrolled</th>
-                <th className="px-5 py-3 font-medium">Progress</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                <th className="px-5 py-3 font-medium">Chat</th>
+                <th className="px-5 py-3 font-semibold">Student</th>
+                <th className="px-5 py-3 font-semibold">Contact</th>
+                <th className="px-5 py-3 font-semibold">Course(s)</th>
+                <th className="px-5 py-3 font-semibold">Batch</th>
+                <th className="px-5 py-3 font-semibold">Enrolled</th>
+                <th className="px-5 py-3 font-semibold">Progress</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Chat</th>
               </tr>
             </thead>
             <tbody>
               {loading && list.length === 0 ? (
-                <>
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={`sk-${i}`} className="border-t border-blue-50">
-                      <td className="px-5 py-4" colSpan={8}>
-                        <div className="flex items-center gap-3">
-                          <Skeleton className="h-9 w-9 rounded-full" />
-                          <div className="flex-1 space-y-2">
-                            <Skeleton className="h-3.5 w-1/3" />
-                            <Skeleton className="h-3 w-1/2" />
-                          </div>
-                          <Skeleton className="h-6 w-16 rounded-full" />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </>
+                <TableSkeletonRows rows={5} cols={8} />
               ) : null}
               {!loading && list.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-slate-500">
-                    No students match this filter
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={8}
+                  title={
+                    error
+                      ? "Could not load students"
+                      : "No students match this filter"
+                  }
+                  description={
+                    error
+                      ? "Check your connection and refresh the roster."
+                      : "Try a different course tab or clear the search."
+                  }
+                />
               ) : null}
               {list.map((s) => {
                 const courseTitles =
@@ -482,31 +469,13 @@ function StudentsPageInner() {
             </tbody>
           </table>
         </div>
-        {pageCount > 1 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3">
-            <p className="text-xs text-slate-500">
-              Page {page} of {pageCount}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page <= 1 || loading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page >= pageCount || loading}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <PaginationBar
+          page={page}
+          pageCount={pageCount}
+          total={total}
+          pageSize={PAGE_SIZE}
+          onPageChange={(next) => setPage(next)}
+        />
       </div>
     </div>
   );

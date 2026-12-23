@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSnackbar } from "@/components/ui/snackbar";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   CourseEditor,
   emptyCourseValue,
@@ -20,17 +23,20 @@ export default function NewCoursePage() {
   const [saving, setSaving] = useState(false);
 
   return (
-    <div className="space-y-4">
-      <div className="glass-card p-5">
-        <p className="text-xs font-medium text-blue-600">
-          <Link href="/courses">← Courses</Link>
-        </p>
-        <h2 className="mt-1 text-lg font-semibold">Add course tile</h2>
-        <p className="text-sm text-slate-500">
-          Set fees, cover, details and roadmap. Publish to show on the student
-          app immediately.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        icon={Plus}
+        title="Add course tile"
+        description="Set fees, cover, details and roadmap. Publish to show on the student app immediately."
+        actions={
+          <Button asChild variant="secondary">
+            <Link href="/courses">
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              Courses
+            </Link>
+          </Button>
+        }
+      />
 
       <CourseEditor
         value={value}

@@ -2,16 +2,21 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Plus, Search, Trash2, X } from "lucide-react";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { SearchInput } from "@/components/ui/search-input";
+import { Switch } from "@/components/ui/switch";
 import {
   FilterPills,
   PaginationBar,
   TableEmptyRow,
+  TableSkeletonRows,
 } from "@/components/ui/data-table";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { api } from "@/lib/api";
@@ -40,13 +45,13 @@ const emptyQ = (): QuestionDraft => ({
 });
 
 const PAGE_SIZE = 8;
-const selectClass =
-  "h-10 w-full rounded-xl border border-[#DCE6F5] bg-white px-3.5 text-sm text-slate-800 shadow-sm shadow-slate-900/[0.02] transition-colors hover:border-blue-200 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10";
 
 export default function QuizzesPage() {
   const { show } = useSnackbar();
+  const confirm = useConfirm();
   const [rows, setRows] = useState<QuizRow[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -80,6 +85,8 @@ export default function QuizzesPage() {
       const msg = e instanceof Error ? e.message : "Failed to load";
       setError(msg);
       show(msg, "error");
+    } finally {
+      setLoading(false);
     }
   }, [show]);
 
@@ -141,7 +148,14 @@ export default function QuizzesPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this quiz?")) return;
+    const ok = await confirm({
+      title: "Delete quiz?",
+      message:
+        "The quiz and its questions will be removed. Recorded attempts are kept in history.",
+      confirmLabel: "Delete quiz",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await api(`/quizzes/${id}`, { method: "DELETE" });
       show("Quiz deleted");
@@ -209,17 +223,21 @@ export default function QuizzesPage() {
       ) : null}
 
       <form onSubmit={onCreate} className="glass-card space-y-4 p-5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-sm shadow-blue-600/30 ring-1 ring-inset ring-white/20">
             <Plus className="h-4 w-4" />
           </span>
-          <h3 className="text-[15px] font-bold text-slate-900">New quiz</h3>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">New quiz</h3>
+            <p className="text-xs text-slate-500">
+              MCQs are graded on the server and can issue a certificate
+            </p>
+          </div>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Course</Label>
-            <select
-              className={selectClass}
+            <NativeSelect
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
               required
@@ -229,7 +247,7 @@ export default function QuizzesPage() {
                   {c.title}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-1.5">
             <Label>Title</Label>
@@ -257,12 +275,11 @@ export default function QuizzesPage() {
           </div>
         </div>
 
-        <label className="flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[#E4ECF7] bg-[#F8FBFF] px-3 py-2 text-sm text-slate-600">
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded accent-blue-600"
+        <label className="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-2.5 text-sm font-medium text-slate-700">
+          <Switch
             checked={publish}
-            onChange={(e) => setPublish(e.target.checked)}
+            onCheckedChange={setPublish}
+            aria-label="Publish immediately"
           />
           Publish immediately
         </label>
@@ -359,25 +376,12 @@ export default function QuizzesPage() {
 
       <div className="glass-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#EEF3FA] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search quiz or course…"
-              className="pl-9 pr-9"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search quiz or course…"
+            className="w-full lg:max-w-xs"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <FilterPills
               options={[
@@ -388,37 +392,44 @@ export default function QuizzesPage() {
               value={statusTab}
               onChange={(v) => setStatusTab(v as "all" | "published" | "draft")}
             />
-            <select
+            <NativeSelect
               value={sort}
               onChange={(e) =>
                 setSort(e.target.value as "newest" | "title" | "attempts")
               }
               aria-label="Sort quizzes"
-              className="h-9 rounded-xl border border-[#DCE6F5] bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              wrapperClassName="w-auto min-w-[160px]"
+              className="h-9 text-xs font-semibold text-slate-700"
             >
               <option value="newest">Default order</option>
               <option value="attempts">Most attempts</option>
               <option value="title">Title A–Z</option>
-            </select>
+            </NativeSelect>
           </div>
         </div>
 
         <div className="table-scroll">
           <table className="w-full text-left text-sm">
-            <thead>
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
-                <th className="px-5 py-3">Quiz</th>
-                <th className="px-5 py-3">Course</th>
-                <th className="px-5 py-3">Questions</th>
-                <th className="px-5 py-3">Attempts</th>
-                <th className="px-5 py-3">Pass %</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Actions</th>
+                <th className="px-5 py-3 font-semibold">Quiz</th>
+                <th className="px-5 py-3 font-semibold">Course</th>
+                <th className="px-5 py-3 font-semibold">Questions</th>
+                <th className="px-5 py-3 font-semibold">Attempts</th>
+                <th className="px-5 py-3 font-semibold">Pass %</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
+              {loading && rows.length === 0 ? (
+                <TableSkeletonRows rows={4} cols={7} />
+              ) : null}
               {visible.map((r) => (
-                <tr key={r.id}>
+                <tr
+                  key={r.id}
+                  className="border-t border-[#EEF3FA] transition-colors hover:bg-[#F8FBFF]"
+                >
                   <td className="px-5 py-3.5">
                     <p className="font-semibold text-slate-900">{r.title}</p>
                     <p className="mt-0.5 text-[11px] text-slate-400">
@@ -475,7 +486,7 @@ export default function QuizzesPage() {
                   </td>
                 </tr>
               ))}
-              {visible.length === 0 ? (
+              {visible.length === 0 && !loading ? (
                 <TableEmptyRow
                   colSpan={7}
                   icon={ClipboardList}

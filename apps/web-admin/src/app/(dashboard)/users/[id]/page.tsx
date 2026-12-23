@@ -3,6 +3,16 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import {
+  BookOpen,
+  Building2,
+  CalendarCheck,
+  Clock,
+  ListTodo,
+  PhoneCall,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { roleLabel } from "@/lib/roles";
 import {
@@ -19,6 +29,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useSnackbar } from "@/components/ui/snackbar";
+import { PageHeader } from "@/components/ui/page-header";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { NativeSelect } from "@/components/ui/native-select";
+import { StatCard } from "@/components/ui/stat-card";
+import { FilterPills } from "@/components/ui/data-table";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const ACCOUNT_TYPES = ["STUDENT", "STAFF", "INTERN"] as const;
 const STATUSES = ["ACTIVE", "EMAIL_SENT", "INVITED", "INACTIVE"] as const;
@@ -210,6 +226,7 @@ export default function UserProfilePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { show } = useSnackbar();
+  const confirm = useConfirm();
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -437,17 +454,60 @@ export default function UserProfilePage() {
 
   if (error) {
     return (
-      <div className="glass-card space-y-3 p-5">
-        <p className="text-red-600">{error}</p>
-        <Button asChild variant="secondary">
-          <Link href="/users">Back to users</Link>
-        </Button>
+      <div className="space-y-6">
+        <PageHeader
+          title="User profile"
+          description="View and manage this account."
+          icon={UserRound}
+        />
+        <div className="glass-card flex flex-col items-center gap-3 p-10 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <UserRound className="h-6 w-6" />
+          </span>
+          <p className="text-sm font-semibold text-slate-900">
+            Could not load this user
+          </p>
+          <p className="max-w-md text-xs text-slate-500">{error}</p>
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/users">Back to users</Link>
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (!report) {
-    return <div className="p-5 text-sm text-slate-500">Loading profile…</div>;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="User profile"
+          description="Loading profile details…"
+          icon={UserRound}
+        />
+        <div className="glass-card space-y-5 p-5">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-14 w-14 rounded-full" />
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3 w-60" />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-[#EEF3FA] p-4">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="mt-3 h-7 w-28" />
+              </div>
+            ))}
+          </div>
+          <div className="space-y-3">
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-5/6" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const u = report.user;
@@ -466,9 +526,12 @@ export default function UserProfilePage() {
   async function deleteUserForever() {
     if (!params?.id || !report) return;
     const name = report.user.fullName;
-    const confirmed = window.confirm(
-      `Permanently delete ${name}?\n\nTheir courses, fees, attendance, chats, tasks and all account data will be wiped. They will not be able to log in again with this email/password.\n\nThis cannot be undone.`
-    );
+    const confirmed = await confirm({
+      title: "Delete account permanently?",
+      message: `${name}’s courses, fees, attendance, chats, tasks and all account data will be wiped. They will not be able to log in again with this email/password.\n\nThis cannot be undone.`,
+      confirmLabel: "Delete account",
+      tone: "danger",
+    });
     if (!confirmed) return;
     setDeleting(true);
     try {
@@ -483,13 +546,14 @@ export default function UserProfilePage() {
 
   async function resetUserPassword() {
     if (!params?.id) return;
-    if (
-      !window.confirm(
-        "Reset the login password?\n\nA new unique password will be generated and the current password will stop working immediately. Active sessions will be signed out."
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: "Reset login password?",
+      message:
+        "A new unique password will be generated and the current password will stop working immediately. Active sessions will be signed out.",
+      confirmLabel: "Reset password",
+      tone: "warning",
+    });
+    if (!confirmed) return;
     setPasswordBusy(true);
     try {
       const res = await api<{
@@ -524,13 +588,14 @@ export default function UserProfilePage() {
 
   async function resendCredentials() {
     if (!params?.id) return;
-    if (
-      !window.confirm(
-        "Resend login credentials?\n\nA new unique password will be generated and emailed to the user. The current password will stop working immediately and active sessions will be signed out."
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: "Resend login credentials?",
+      message:
+        "A new unique password will be generated and emailed to the user. The current password will stop working immediately and active sessions will be signed out.",
+      confirmLabel: "Resend credentials",
+      tone: "warning",
+    });
+    if (!confirmed) return;
     setPasswordBusy(true);
     try {
       const res = await api<{
@@ -563,10 +628,17 @@ export default function UserProfilePage() {
     const nextStatus = isSuspended ? "ACTIVE" : "INACTIVE";
     const name = report.user.fullName;
     const confirmed = isSuspended
-      ? window.confirm(`Activate ${name}? They will be able to sign in again.`)
-      : window.confirm(
-          `Suspend ${name}?\n\nThey will be signed out immediately and blocked from signing in until reactivated.`
-        );
+      ? await confirm({
+          title: "Activate account?",
+          message: `${name} will be able to sign in again.`,
+          confirmLabel: "Activate user",
+        })
+      : await confirm({
+          title: "Suspend account?",
+          message: `${name} will be signed out immediately and blocked from signing in until reactivated.`,
+          confirmLabel: "Suspend user",
+          tone: "danger",
+        });
     if (!confirmed) return;
     setStatusBusy(true);
     try {
@@ -667,8 +739,11 @@ export default function UserProfilePage() {
 
   return (
     <div className="space-y-6">
-      <div className="glass-card flex flex-wrap items-start justify-between gap-4 p-5">
-        <div className="flex items-start gap-4">
+      <PageHeader
+        className="mb-0"
+        title={u.fullName}
+        description={u.email}
+        leading={
           <UserAvatar
             name={u.fullName}
             email={u.email}
@@ -676,106 +751,115 @@ export default function UserProfilePage() {
             src={u.profileImage}
             size="lg"
           />
+        }
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{roleLabel(u.accountType)}</Badge>
+            {u.status ? (
+              <Badge variant={accountStatusBadgeVariant(u.status)}>
+                {accountStatusLabel(u.status)}
+              </Badge>
+            ) : null}
+            {u.track ? <Badge variant="outline">{u.track}</Badge> : null}
+          </div>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {u.accountType !== "SUPER_ADMIN" ? (
+              <Button asChild size="sm">
+                <Link href={`/inbox?userId=${encodeURIComponent(u.id)}`}>
+                  Chat
+                </Link>
+              </Button>
+            ) : null}
+            {isStudent ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link href="/fees">Student fees</Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="secondary" size="sm">
+              <Link href={backHref}>Back</Link>
+            </Button>
+          </div>
+        }
+      />
+
+      {u.accountType !== "SUPER_ADMIN" ? (
+        <div className="glass-card flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-              {roleLabel(u.accountType)} profile
+            <h2 className="text-sm font-semibold text-slate-900">
+              Account controls
+            </h2>
+            <p className="text-xs text-slate-500">
+              Update profile details, issue login credentials, or manage
+              account access.
             </p>
-            <h1 className="text-xl font-semibold text-slate-900">{u.fullName}</h1>
-            <p className="text-sm text-slate-500">{u.email}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Badge variant="secondary">{roleLabel(u.accountType)}</Badge>
-              {u.status ? (
-                <Badge variant={accountStatusBadgeVariant(u.status)}>
-                  {accountStatusLabel(u.status)}
-                </Badge>
-              ) : null}
-              {u.track ? <Badge variant="outline">{u.track}</Badge> : null}
-            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                hydrateForm(report);
+                setEditing((v) => !v);
+              }}
+            >
+              {editing ? "Cancel edit" : "Edit user"}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={passwordBusy || suspended}
+              title={
+                suspended
+                  ? "Activate the account before issuing credentials"
+                  : undefined
+              }
+              onClick={() => void resetUserPassword()}
+            >
+              {passwordBusy ? "Working…" : "Reset password"}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={passwordBusy || suspended}
+              title={
+                suspended
+                  ? "Activate the account before sending credentials"
+                  : undefined
+              }
+              onClick={() => void resendCredentials()}
+            >
+              Resend credentials
+            </Button>
+            <Button
+              type="button"
+              variant={suspended ? "default" : "destructive"}
+              size="sm"
+              disabled={statusBusy}
+              onClick={() => void toggleSuspend()}
+            >
+              {statusBusy
+                ? "Working…"
+                : suspended
+                  ? "Activate user"
+                  : "Suspend user"}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={deleting}
+              onClick={() => void deleteUserForever()}
+            >
+              {deleting ? "Deleting…" : "Delete account"}
+            </Button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {u.accountType !== "SUPER_ADMIN" ? (
-            <Button asChild size="sm">
-              <Link href={`/inbox?userId=${encodeURIComponent(u.id)}`}>
-                Chat
-              </Link>
-            </Button>
-          ) : null}
-          {isStudent ? (
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/fees">Student fees</Link>
-            </Button>
-          ) : null}
-          <Button asChild variant="secondary" size="sm">
-            <Link href={backHref}>Back</Link>
-          </Button>
-          {u.accountType !== "SUPER_ADMIN" ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={passwordBusy || suspended}
-                title={
-                  suspended
-                    ? "Activate the account before issuing credentials"
-                    : undefined
-                }
-                onClick={() => void resetUserPassword()}
-              >
-                {passwordBusy ? "Working…" : "Reset password"}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={passwordBusy || suspended}
-                title={
-                  suspended
-                    ? "Activate the account before sending credentials"
-                    : undefined
-                }
-                onClick={() => void resendCredentials()}
-              >
-                Resend credentials
-              </Button>
-              <Button
-                type="button"
-                variant={suspended ? "default" : "destructive"}
-                size="sm"
-                disabled={statusBusy}
-                onClick={() => void toggleSuspend()}
-              >
-                {statusBusy
-                  ? "Working…"
-                  : suspended
-                    ? "Activate user"
-                    : "Suspend user"}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  hydrateForm(report);
-                  setEditing((v) => !v);
-                }}
-              >
-                {editing ? "Cancel edit" : "Edit user"}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={deleting}
-                onClick={() => void deleteUserForever()}
-              >
-                {deleting ? "Deleting…" : "Delete account"}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </div>
+      ) : null}
 
       {editing ? (
         <form
@@ -784,7 +868,7 @@ export default function UserProfilePage() {
           autoComplete="off"
         >
           <div>
-            <h3 className="font-semibold">Edit user</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Edit user</h3>
             <p className="text-xs text-slate-500">
               Name, email, type, status, track, phone &amp; course enrollments
             </p>
@@ -813,8 +897,7 @@ export default function UserProfilePage() {
             </div>
             <div className="space-y-1.5">
               <Label>Type</Label>
-              <select
-                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+              <NativeSelect
                 value={form.accountType}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, accountType: e.target.value }))
@@ -825,12 +908,11 @@ export default function UserProfilePage() {
                     {roleLabel(t)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-1.5">
               <Label>Status</Label>
-              <select
-                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+              <NativeSelect
                 value={form.status}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, status: e.target.value }))
@@ -841,7 +923,7 @@ export default function UserProfilePage() {
                     {accountStatusLabel(s)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-1.5">
               <Label>Phone</Label>
@@ -900,8 +982,7 @@ export default function UserProfilePage() {
               <>
                 <div className="space-y-1.5">
                   <Label>Batch</Label>
-                  <select
-                    className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  <NativeSelect
                     value={form.batchId}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, batchId: e.target.value }))
@@ -914,7 +995,7 @@ export default function UserProfilePage() {
                         {b.name ? ` — ${b.name}` : ""}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Monthly fee (Rs)</Label>
@@ -954,8 +1035,7 @@ export default function UserProfilePage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>Payment type</Label>
-                  <select
-                    className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  <NativeSelect
                     value={form.paymentType}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, paymentType: e.target.value }))
@@ -964,7 +1044,7 @@ export default function UserProfilePage() {
                     <option value="MONTHLY">MONTHLY</option>
                     <option value="TWO_INSTALLMENTS">TWO INSTALLMENTS</option>
                     <option value="CUSTOM">CUSTOM</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 {form.paymentType === "TWO_INSTALLMENTS" ? (
                   <>
@@ -1064,25 +1144,54 @@ export default function UserProfilePage() {
         </form>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Attendance" value={`${report.attendancePercent}%`} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Attendance"
+          value={`${report.attendancePercent}%`}
+          icon={CalendarCheck}
+          tone="blue"
+        />
         {isStudent ? (
           <>
-            <Stat
+            <StatCard
               label="Fees pending"
               value={`Rs ${report.feesPending.toLocaleString()}`}
+              icon={Wallet}
+              tone="amber"
             />
-            <Stat
+            <StatCard
               label="Fees paid"
               value={`Rs ${report.feesPaid.toLocaleString()}`}
+              icon={Wallet}
+              tone="emerald"
             />
-            <Stat label="Courses" value={String(report.courses.length)} />
+            <StatCard
+              label="Courses"
+              value={String(report.courses.length)}
+              icon={BookOpen}
+              tone="sky"
+            />
           </>
         ) : (
           <>
-            <Stat label="Open / tasks" value={String(report.tasks?.length ?? 0)} />
-            <Stat label="Department" value={u.department || "-"} />
-            <Stat label="Phone" value={u.phone || "-"} />
+            <StatCard
+              label="Open / tasks"
+              value={String(report.tasks?.length ?? 0)}
+              icon={ListTodo}
+              tone="violet"
+            />
+            <StatCard
+              label="Department"
+              value={u.department || "—"}
+              icon={Building2}
+              tone="slate"
+            />
+            <StatCard
+              label="Phone"
+              value={u.phone || "—"}
+              icon={PhoneCall}
+              tone="slate"
+            />
           </>
         )}
       </div>
@@ -1090,43 +1199,53 @@ export default function UserProfilePage() {
       {!isStudent && params?.id ? (
         <div className="glass-card space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">Working hours</h3>
-            <div className="flex flex-wrap gap-1">
-              {(["today", "week", "month"] as const).map((p) => (
-                <Button
-                  key={p}
-                  type="button"
-                  size="sm"
-                  variant={hoursPeriod === p ? "default" : "secondary"}
-                  onClick={() => {
-                    setHoursPeriod(p);
-                    api<NonNullable<typeof hoursSummary>>(
-                      `/attendance/staff/${params.id}/summary?period=${p}`
-                    )
-                      .then(setHoursSummary)
-                      .catch((e) => show(String(e), "error"));
-                  }}
-                >
-                  {p === "today" ? "Today" : p === "week" ? "Week" : "Month"}
-                </Button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">Working hours</h3>
+            <FilterPills
+              options={[
+                { id: "today", label: "Today" },
+                { id: "week", label: "Week" },
+                { id: "month", label: "Month" },
+              ]}
+              value={hoursPeriod}
+              onChange={(p) => {
+                const period = p as "today" | "week" | "month";
+                setHoursPeriod(period);
+                api<NonNullable<typeof hoursSummary>>(
+                  `/attendance/staff/${params.id}/summary?period=${period}`
+                )
+                  .then(setHoursSummary)
+                  .catch((e) => show(String(e), "error"));
+              }}
+            />
             </div>
           </div>
           {hoursSummary ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Stat
+                <StatCard
                   label="Expected"
                   value={`${hoursSummary.expectedHours}h`}
+                  icon={Clock}
+                  tone="slate"
                 />
-                <Stat label="Worked" value={`${hoursSummary.workedHours}h`} />
-                <Stat
+                <StatCard
+                  label="Worked"
+                  value={`${hoursSummary.workedHours}h`}
+                  icon={Clock}
+                  tone="blue"
+                />
+                <StatCard
                   label="Missing"
                   value={`${hoursSummary.missingHours}h`}
+                  icon={Clock}
+                  tone="rose"
                 />
-                <Stat
+                <StatCard
                   label="Overtime"
                   value={`${hoursSummary.overtimeHours}h`}
+                  icon={Clock}
+                  tone="emerald"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm text-slate-600">
@@ -1210,11 +1329,11 @@ export default function UserProfilePage() {
               }
             />
             <Row label="Email" value={u.email} />
-            <Row label="Phone" value={u.phone || "-"} />
-            <Row label="Track" value={u.track || "-"} />
-            <Row label="Designation" value={u.designation || "-"} />
-            <Row label="Department" value={u.department || "-"} />
-            <Row label="Batch" value={u.batch || "-"} />
+            <Row label="Phone" value={u.phone || "—"} />
+            <Row label="Track" value={u.track || "—"} />
+            <Row label="Designation" value={u.designation || "—"} />
+            <Row label="Department" value={u.department || "—"} />
+            <Row label="Batch" value={u.batch || "—"} />
             <Row
               label="Created"
               value={
@@ -1294,7 +1413,7 @@ export default function UserProfilePage() {
 
         <div className="glass-card space-y-4 p-5">
           <div>
-            <h3 className="mb-1 font-semibold">Shift / auto checkout</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-900">Shift / auto checkout</h3>
             <p className="mb-3 text-xs text-slate-500">
               Overrides role default. After end time, attendance auto check-out
               (even if still at office).
@@ -1381,7 +1500,7 @@ export default function UserProfilePage() {
                     {c.batch ? `, ${c.batch}` : ""}
                   </span>
                   <span className="font-medium">
-                    {c.progressPercent}%, {c.feeStatus || "-"}
+                    {c.progressPercent}%, {c.feeStatus || "—"}
                   </span>
                 </li>
               ))}
@@ -1470,7 +1589,7 @@ export default function UserProfilePage() {
             </div>
           ) : null}
           <div className="glass-card p-5">
-            <h3 className="mb-3 font-semibold">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">
               {isIntern ? "Assigned tasks" : "Tasks"}
             </h3>
             <ul className="space-y-2 text-sm">
@@ -1537,15 +1656,6 @@ export default function UserProfilePage() {
           if (!credSending) setCredModal(null);
         }}
       />
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="glass-card p-4">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-semibold tracking-tight">{value}</p>
     </div>
   );
 }

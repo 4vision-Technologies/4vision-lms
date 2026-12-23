@@ -11,6 +11,9 @@ export function pageTitleForPath(pathname: string): {
       description: "Live snapshot of people, fees, and activity",
     };
   }
+  if (path.startsWith("/users/") && path !== "/users") {
+    return { title: "User Profile", description: "Account details, fees, and activity" };
+  }
   if (path.startsWith("/users")) {
     return {
       title: "Users",
@@ -27,11 +30,11 @@ export function pageTitleForPath(pathname: string): {
     return { title: "Teachers", description: "Instructors and mentors" };
   }
   if (path.startsWith("/fees")) {
-    return { title: "Student fees", description: "Dues, screenshots, and reviews" };
+    return { title: "Student Fees", description: "Dues, screenshots, and reviews" };
   }
   if (path.startsWith("/leave")) {
     return {
-      title: "Leave management",
+      title: "Leave Management",
       description: "Student leave requests, approvals, and balances",
     };
   }
@@ -40,6 +43,12 @@ export function pageTitleForPath(pathname: string): {
   }
   if (path.startsWith("/courses/requests")) {
     return { title: "Enrollments", description: "Pending course requests" };
+  }
+  if (path.startsWith("/courses/new")) {
+    return { title: "Add Course", description: "Create a new course tile" };
+  }
+  if (path.startsWith("/courses/") && path !== "/courses") {
+    return { title: "Edit Course", description: "Fees, cover, modules and lectures" };
   }
   if (path.startsWith("/courses")) {
     return { title: "Courses", description: "Catalog, batches, and content" };
@@ -54,7 +63,7 @@ export function pageTitleForPath(pathname: string): {
     return { title: "4VISION Assistant", description: "Assistant tips and usage" };
   }
   if (path.startsWith("/inbox")) {
-    return { title: "Chat inbox", description: "Support conversations" };
+    return { title: "Chat Inbox", description: "Support conversations" };
   }
   if (path.startsWith("/feedback")) {
     return { title: "Feedback", description: "Reports, complains, surveys" };

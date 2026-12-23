@@ -9,15 +9,13 @@ import {
   Flag,
   MessageCircleWarning,
   Radio,
-  Search,
-  X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   FilterPills,
   PaginationBar,
@@ -201,25 +199,12 @@ export default function FeedbackPage() {
       {/* Tickets */}
       <section className="glass-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#EEF3FA] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={ticketQuery}
-              onChange={(e) => setTicketQuery(e.target.value)}
-              placeholder="Search tickets, users, messages…"
-              className="pl-9 pr-9"
-            />
-            {ticketQuery ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setTicketQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
+          <SearchInput
+            value={ticketQuery}
+            onChange={setTicketQuery}
+            placeholder="Search tickets, users, messages…"
+            className="w-full lg:max-w-sm"
+          />
           <FilterPills
             options={[
               { id: "all", label: "All", count: tickets.length },
@@ -306,13 +291,16 @@ export default function FeedbackPage() {
             );
           })}
           {visibleTickets.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#DCE6F5] px-4 py-10 text-center">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#DCE6F5] bg-[#FAFCFF] px-4 py-10 text-center">
+              <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-400 ring-1 ring-inset ring-[#E4ECF7]">
+                <MessageCircleWarning className="h-5 w-5" />
+              </span>
               <p className="text-sm font-semibold text-slate-700">
                 {tickets.length === 0
                   ? "No reports or complaints yet"
                   : "No tickets match this filter"}
               </p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 max-w-xs text-xs text-slate-400">
                 {tickets.length === 0
                   ? "New reports from the app will appear here automatically."
                   : "Try clearing the search or switching status."}
@@ -347,25 +335,12 @@ export default function FeedbackPage() {
               </p>
             </div>
           </div>
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={surveyQuery}
-              onChange={(e) => setSurveyQuery(e.target.value)}
-              placeholder="Search by student or survey…"
-              className="pl-9 pr-9"
-            />
-            {surveyQuery ? (
-              <button
-                type="button"
-                aria-label="Clear survey search"
-                onClick={() => setSurveyQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
+          <SearchInput
+            value={surveyQuery}
+            onChange={setSurveyQuery}
+            placeholder="Search by student or survey…"
+            className="w-full sm:max-w-xs"
+          />
         </div>
 
         <div className="divide-y divide-[#EEF3FA]">
@@ -413,13 +388,16 @@ export default function FeedbackPage() {
             </div>
           ))}
           {visibleSurveys.length === 0 ? (
-            <div className="px-4 py-10 text-center">
+            <div className="flex flex-col items-center px-4 py-10 text-center">
+              <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#F8FBFF] text-slate-400 ring-1 ring-inset ring-[#E4ECF7]">
+                <ClipboardCheck className="h-5 w-5" />
+              </span>
               <p className="text-sm font-semibold text-slate-700">
                 {surveys.length === 0
                   ? "No survey answers yet"
                   : "No survey responses match your search"}
               </p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 max-w-xs text-xs text-slate-400">
                 {surveys.length === 0
                   ? "Responses submitted from the app will be listed here."
                   : "Try a different name or survey title."}

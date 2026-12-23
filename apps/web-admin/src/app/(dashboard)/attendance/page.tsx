@@ -3,14 +3,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, Download, FileText, Printer } from "lucide-react";
+import {
+  CalendarCheck,
+  Clock,
+  Download,
+  FileText,
+  Printer,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { cn } from "@/lib/utils";
+import { SearchInput } from "@/components/ui/search-input";
+import { StatCard } from "@/components/ui/stat-card";
+import {
+  FilterPills,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
 
 type CourseTab = {
   id: string;
@@ -66,7 +79,7 @@ function addDaysKey(key: string, delta: number): string {
 }
 
 function fmtTime(iso?: string | null) {
-  if (!iso) return "-";
+  if (!iso) return "—";
   return new Date(iso).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -243,53 +256,40 @@ function AttendancePageInner() {
         meta={<PageMetaPill label="Rows" value={rows.length} />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
-            {(
-              [
-                ["day", "Day"],
-                ["7d", "7 days"],
-                ["30d", "30 days"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setRange(id);
-                  syncUrl({ range: id });
-                }}
-                className={cn(
-                  "rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
-                  range === id
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-600 hover:bg-slate-50"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <Input
-            value={nameQuery}
-            onChange={(e) => {
-              const v = e.target.value;
-              setNameQuery(v);
-              syncUrl({ q: v });
-            }}
-            placeholder="Search by name…"
-            className="h-9 w-[min(100%,200px)] rounded-lg"
-          />
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              const v = e.target.value;
-              setDate(v);
-              syncUrl({ date: v });
-            }}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
-            title={range === "day" ? "Day" : "Range end date"}
-          />
+            <FilterPills
+              options={[
+                { id: "day", label: "Day" },
+                { id: "7d", label: "7 days" },
+                { id: "30d", label: "30 days" },
+              ]}
+              value={range}
+              onChange={(id) => {
+                const next = id as RangeMode;
+                setRange(next);
+                syncUrl({ range: next });
+              }}
+            />
+            <SearchInput
+              value={nameQuery}
+              onChange={(v) => {
+                setNameQuery(v);
+                syncUrl({ q: v });
+              }}
+              placeholder="Search by name…"
+              className="w-[200px]"
+              inputClassName="h-9"
+            />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                const v = e.target.value;
+                setDate(v);
+                syncUrl({ date: v });
+              }}
+              className="h-9 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm text-slate-800 transition-colors hover:border-blue-200 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              title={range === "day" ? "Day" : "Range end date"}
+            />
           <Button
             type="button"
             variant="secondary"
@@ -327,54 +327,32 @@ function AttendancePageInner() {
       </p>
       {error ? <p className="text-sm text-red-600 print:hidden">{error}</p> : null}
 
-      <div className="flex flex-wrap gap-2 print:hidden">
-        {tabs.map((t) => {
-          const active = courseId === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setCourseId(t.id);
-                syncUrl({ course: t.id });
-              }}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm font-medium transition",
-                active
-                  ? "bg-[#2563EB] text-white"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              )}
-            >
-              {t.title}
-              {t.id !== "all" ? (
-                <span
-                  className={cn(
-                    "ml-1.5 text-xs",
-                    active ? "text-blue-100" : "text-slate-400"
-                  )}
-                >
-                  {t.enrolledCount}
-                  {t.published === false ? ", draft" : ""}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+      <FilterPills
+        className="print:hidden"
+        options={tabs.map((t) => ({
+          id: t.id,
+          label:
+            t.id === "all"
+              ? t.title
+              : `${t.title}${t.published === false ? " (draft)" : ""}`,
+          count: t.id === "all" ? undefined : t.enrolledCount,
+        }))}
+        value={courseId}
+        onChange={(id) => {
+          setCourseId(id);
+          syncUrl({ course: id });
+        }}
+      />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="glass-card p-4">
-          <p className="text-xs font-medium text-slate-400">Marked / present</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900">{present}</p>
-        </div>
-        <div className="glass-card p-4">
-          <p className="text-xs font-medium text-slate-400">Late</p>
-          <p className="mt-1 text-2xl font-semibold text-amber-600">{late}</p>
-        </div>
-        <div className="glass-card p-4">
-          <p className="text-xs font-medium text-slate-400">Absent</p>
-          <p className="mt-1 text-2xl font-semibold text-rose-600">{absent}</p>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Marked / present"
+          value={present}
+          icon={UserCheck}
+          tone="emerald"
+        />
+        <StatCard label="Late" value={late} icon={Clock} tone="amber" />
+        <StatCard label="Absent" value={absent} icon={XCircle} tone="rose" />
       </div>
 
       <div className="glass-card table-scroll overflow-hidden print:border print:shadow-none">
@@ -390,25 +368,28 @@ function AttendancePageInner() {
           </span>
         </div>
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50/80 text-slate-500">
+          <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
             <tr>
-              <th className="px-4 py-3 font-medium">Person</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium">Course</th>
-              <th className="px-4 py-3 font-medium">Batch</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Check in</th>
-              <th className="px-4 py-3 font-medium">Check out</th>
-              <th className="px-4 py-3 font-medium">Office time</th>
-              <th className="px-4 py-3 font-medium">Note</th>
+              <th className="px-4 py-3 font-semibold">Person</th>
+              <th className="px-4 py-3 font-semibold">Date</th>
+              <th className="px-4 py-3 font-semibold">Course</th>
+              <th className="px-4 py-3 font-semibold">Batch</th>
+              <th className="px-4 py-3 font-semibold">Status</th>
+              <th className="px-4 py-3 font-semibold">Check in</th>
+              <th className="px-4 py-3 font-semibold">Check out</th>
+              <th className="px-4 py-3 font-semibold">Office time</th>
+              <th className="px-4 py-3 font-semibold">Note</th>
             </tr>
           </thead>
           <tbody>
+            {loading && rows.length === 0 ? (
+              <TableSkeletonRows rows={5} cols={9} />
+            ) : null}
             {rows.map((r) => {
               const courseLabel =
                 r.courseTitle ||
                 r.courses?.map((c) => c.title).join(", ") ||
-                "-";
+                "—";
               const pct =
                 r.attendancePercent != null && !Number.isNaN(r.attendancePercent)
                   ? r.attendancePercent
@@ -441,7 +422,7 @@ function AttendancePageInner() {
                     ) : null}
                   </td>
                   <td className="px-4 py-3.5 text-slate-600">
-                    {r.batch?.trim() ? r.batch : "-"}
+                    {r.batch?.trim() ? r.batch : "—"}
                   </td>
                   <td className="px-4 py-3.5">
                     <Badge variant={statusVariant(r.status)}>
@@ -461,40 +442,34 @@ function AttendancePageInner() {
                         {r.durationLabel}
                       </span>
                     ) : (
-                      <span className="text-slate-400">-</span>
+                      <span className="text-slate-400">—</span>
                     )}
                     {r.stillInOffice ? (
                       <span className="ml-1 text-[11px] text-blue-600">live</span>
                     ) : null}
                   </td>
                   <td className="px-4 py-3.5 text-xs text-slate-500">
-                    {r.note || "-"}
+                    {r.note || "—"}
                   </td>
                 </tr>
               );
             })}
-            {rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={9}
-                  className="px-4 py-10 text-center text-slate-500"
-                >
-                  {nameQuery.trim()
+            {!loading && rows.length === 0 ? (
+              <TableEmptyRow
+                colSpan={9}
+                title={
+                  nameQuery.trim()
                     ? "No people match this search"
                     : courseId !== "all" && range === "day"
                       ? "No students enrolled in this course"
-                      : (
-                          <div className="space-y-2">
-                            <p>No attendance marks for this date / range yet.</p>
-                            <p className="text-xs text-slate-400">
-                              Marks appear when staff/students check in from the app.
-                              Try <strong>7 days</strong> / <strong>30 days</strong>,
-                              or pick an older date — older records stay saved in the DB.
-                            </p>
-                          </div>
-                        )}
-                </td>
-              </tr>
+                      : "No attendance marks for this date / range yet"
+                }
+                description={
+                  nameQuery.trim() || (courseId !== "all" && range === "day")
+                    ? "Adjust the search or filters above."
+                    : "Marks appear when staff or students check in from the app. Try 7 days or 30 days, or pick an older date — records stay saved in the database."
+                }
+              />
             ) : null}
           </tbody>
         </table>

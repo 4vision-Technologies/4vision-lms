@@ -14,7 +14,25 @@ import { useSnackbar } from "@/components/ui/snackbar";
 import { useAdminActivity } from "@/components/ui/admin-activity-provider";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { Wallet } from "lucide-react";
+import { SearchInput } from "@/components/ui/search-input";
+import { Modal } from "@/components/ui/modal";
+import { StatCard } from "@/components/ui/stat-card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  FilterPills,
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
+import {
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  Users,
+  Wallet,
+} from "lucide-react";
+
+const FEES_PAGE_SIZE = 12;
 
 type CourseTab = {
   id: string;
@@ -65,7 +83,7 @@ function tabLabel(c: CourseTab) {
 }
 
 function money(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return "-";
+  if (n == null || Number.isNaN(Number(n))) return "—";
   return `Rs ${Number(n).toLocaleString()}`;
 }
 
@@ -88,6 +106,7 @@ function FeesPageInner() {
   const [reviewShot, setReviewShot] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [page, setPage] = useState(1);
 
   const replaceCourse = useCallback(
     (courseId: string) => {
@@ -176,6 +195,34 @@ function FeesPageInner() {
       (r.studentName || "").toLowerCase().includes(q)
     );
   }, [rows, search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, courseParam]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / FEES_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pagedFees = filtered.slice(
+    (safePage - 1) * FEES_PAGE_SIZE,
+    safePage * FEES_PAGE_SIZE
+  );
+
+  const totals = useMemo(() => {
+    let paid = 0;
+    let outstanding = 0;
+    for (const r of rows) {
+      if (r.amountPaid != null && !Number.isNaN(Number(r.amountPaid))) {
+        paid += Number(r.amountPaid);
+      }
+      if (
+        r.remainingBalance != null &&
+        !Number.isNaN(Number(r.remainingBalance))
+      ) {
+        outstanding += Number(r.remainingBalance);
+      }
+    }
+    return { paid, outstanding };
+  }, [rows]);
 
   async function openReview(fee: FeeRow) {
     setReviewFee(fee);
@@ -275,11 +322,39 @@ function FeesPageInner() {
               disabled={loading}
               onClick={() => void refresh()}
             >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
               {loading ? "Refreshing…" : "Refresh"}
             </Button>
           </>
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Fee records"
+          value={rows.length}
+          icon={Users}
+          tone="blue"
+        />
+        <StatCard
+          label="Awaiting review"
+          value={pendingCount}
+          icon={Clock}
+          tone="amber"
+        />
+        <StatCard
+          label="Total paid"
+          value={money(totals.paid)}
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <StatCard
+          label="Outstanding"
+          value={money(totals.outstanding)}
+          icon={Wallet}
+          tone="rose"
+        />
+      </div>
 
       {error ? (
         <div className="glass-card border border-rose-100 bg-rose-50/50 p-4 text-sm text-rose-700">
@@ -288,66 +363,56 @@ function FeesPageInner() {
       ) : null}
 
       <div className="glass-card space-y-4 p-5">
-        <Input
+        <SearchInput
           placeholder="Search by student name…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
           className="max-w-md"
         />
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((t) => {
-            const active = courseParam === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => replaceCourse(t.id)}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm font-medium transition",
-                  active
-                    ? "bg-[#2563EB] text-white"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                )}
-              >
-                {t.id === "all" ? t.title : tabLabel(t)}
-              </button>
-            );
-          })}
-        </div>
+        <FilterPills
+          options={tabs.map((t) => ({
+            id: t.id,
+            label: t.id === "all" ? t.title : tabLabel(t),
+          }))}
+          value={courseParam}
+          onChange={replaceCourse}
+        />
       </div>
 
       {/* Desktop / tablet table — compact columns, no Proof */}
       <div className="glass-card hidden overflow-hidden md:block">
         <table className="w-full table-fixed text-left text-sm">
-          <thead className="bg-slate-50/80 text-slate-500">
+          <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
             <tr>
-              <th className="w-[22%] px-4 py-3 font-medium">Student</th>
-              <th className="w-[18%] px-3 py-3 font-medium">Course</th>
-              <th className="w-[12%] px-3 py-3 font-medium">Batch</th>
-              <th className="w-[10%] px-3 py-3 font-medium">Monthly</th>
-              <th className="w-[10%] px-3 py-3 font-medium">Paid</th>
-              <th className="w-[10%] px-3 py-3 font-medium">Due</th>
-              <th className="w-[10%] px-3 py-3 font-medium">Next</th>
-              <th className="w-[8%] px-3 py-3 font-medium">Status</th>
-              <th className="w-[14%] px-3 py-3 font-medium">Actions</th>
+              <th className="w-[22%] px-4 py-3 font-semibold">Student</th>
+              <th className="w-[18%] px-3 py-3 font-semibold">Course</th>
+              <th className="w-[12%] px-3 py-3 font-semibold">Batch</th>
+              <th className="w-[10%] px-3 py-3 font-semibold">Monthly</th>
+              <th className="w-[10%] px-3 py-3 font-semibold">Paid</th>
+              <th className="w-[10%] px-3 py-3 font-semibold">Due</th>
+              <th className="w-[10%] px-3 py-3 font-semibold">Next</th>
+              <th className="w-[8%] px-3 py-3 font-semibold">Status</th>
+              <th className="w-[14%] px-3 py-3 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading && filtered.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-slate-500">
-                  Loading fees…
-                </td>
-              </tr>
+              <TableSkeletonRows rows={5} cols={9} />
             ) : null}
             {!loading && filtered.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-slate-500">
-                  No fee records for this view
-                </td>
-              </tr>
+              <TableEmptyRow
+                colSpan={9}
+                title={
+                  error ? "Could not load fees" : "No fee records for this view"
+                }
+                description={
+                  error
+                    ? "Check your connection and refresh."
+                    : "Try another course tab or clear the search."
+                }
+              />
             ) : null}
-            {filtered.map((r) => {
+            {pagedFees.map((r) => {
               const busy = actingId === r.id;
               const canAct = r.status !== "PAID" && r.status !== "WAIVED";
               const needsReview =
@@ -374,7 +439,7 @@ function FeesPageInner() {
                     {r.courseTitle}
                   </td>
                   <td className="truncate px-3 py-3 text-slate-600">
-                    {r.batch || "-"}
+                    {r.batch || "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
                     {money(r.monthlyFee)}
@@ -386,7 +451,7 @@ function FeesPageInner() {
                     {money(r.remainingBalance)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600">
-                    {r.nextPaymentDate || r.dueDate || "-"}
+                    {r.nextPaymentDate || r.dueDate || "—"}
                   </td>
                   <td className="px-3 py-3">
                     <FeeStatusBadge status={r.status} />
@@ -440,17 +505,37 @@ function FeesPageInner() {
 
       {/* Mobile cards — fully responsive */}
       <div className="space-y-3 md:hidden">
-        {loading && filtered.length === 0 ? (
-          <div className="glass-card p-6 text-center text-sm text-slate-500">
-            Loading fees…
-          </div>
-        ) : null}
+        {loading && filtered.length === 0
+          ? Array.from({ length: 3 }).map((_, i) => (
+              <div key={`fee-sk-${i}`} className="glass-card space-y-3 p-4">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="h-9 w-9 rounded-full" />
+                  <Skeleton className="h-3.5 w-32" />
+                </div>
+                <Skeleton className="h-3 w-2/3" />
+                <div className="grid grid-cols-2 gap-2">
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                </div>
+              </div>
+            ))
+          : null}
         {!loading && filtered.length === 0 ? (
-          <div className="glass-card p-6 text-center text-sm text-slate-500">
-            No fee records for this view
+          <div className="glass-card flex flex-col items-center gap-2 p-8 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-500">
+              <Wallet className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <p className="text-sm font-semibold text-slate-700">
+              {error ? "Could not load fees" : "No fee records for this view"}
+            </p>
+            <p className="text-xs text-slate-400">
+              Try another course tab or clear the search.
+            </p>
           </div>
         ) : null}
-        {filtered.map((r) => {
+        {pagedFees.map((r) => {
           const busy = actingId === r.id;
           const canAct = r.status !== "PAID" && r.status !== "WAIVED";
           const needsReview =
@@ -494,7 +579,7 @@ function FeesPageInner() {
                 <div>
                   <p className="text-xs text-slate-400">Next</p>
                   <p className="font-medium">
-                    {r.nextPaymentDate || r.dueDate || "-"}
+                    {r.nextPaymentDate || r.dueDate || "—"}
                   </p>
                 </div>
               </div>
@@ -533,93 +618,100 @@ function FeesPageInner() {
         })}
       </div>
 
-      {reviewFee ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => {
-            if (actingId) return;
-            setReviewFee(null);
-            setReviewShot(null);
-          }}
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  Review payment
-                </h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  {reviewFee.studentName}, {reviewFee.courseTitle}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
-                onClick={() => {
-                  setReviewFee(null);
-                  setReviewShot(null);
-                }}
-              >
-                Close
-              </button>
-            </div>
+      <div className="glass-card overflow-hidden">
+        <PaginationBar
+          page={safePage}
+          pageCount={pageCount}
+          total={filtered.length}
+          pageSize={FEES_PAGE_SIZE}
+          onPageChange={setPage}
+          className="border-t-0"
+        />
+      </div>
 
-            {reviewLoading ? (
-              <p className="py-10 text-center text-sm text-slate-500">
-                Loading screenshot…
-              </p>
-            ) : reviewShot ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={reviewShot}
-                alt="Payment screenshot"
-                className="mb-4 max-h-80 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain"
-              />
-            ) : (
-              <div className="mb-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">
-                No screenshot attached
-              </div>
-            )}
-
-            <p className="mb-3 text-sm text-slate-600">
-              Amount:{" "}
-              <span className="font-semibold text-slate-900">
-                {money(
-                  reviewFee.pendingSubmission?.amount ?? reviewFee.monthlyFee
-                )}
-              </span>
-            </p>
-
-            <Input
-              placeholder="Rejection reason (optional)"
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              className="mb-4"
-            />
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={actingId === reviewFee.id}
-                onClick={() => void verifyPayment(true)}
-              >
-                Approve & mark paid
-              </Button>
+      <Modal
+        open={Boolean(reviewFee)}
+        onClose={() => {
+          if (actingId) return;
+          setReviewFee(null);
+          setReviewShot(null);
+        }}
+        title="Review payment"
+        description={
+          reviewFee
+            ? `${reviewFee.studentName}, ${reviewFee.courseTitle}`
+            : undefined
+        }
+        icon={Wallet}
+        tone="amber"
+        size="md"
+        dismissible={!actingId}
+        footer={
+          reviewFee ? (
+            <>
               <Button
                 variant="secondary"
+                size="sm"
                 disabled={actingId === reviewFee.id}
                 onClick={() => void verifyPayment(false)}
               >
                 Reject
               </Button>
+              <Button
+                size="sm"
+                disabled={actingId === reviewFee.id}
+                onClick={() => void verifyPayment(true)}
+              >
+                Approve &amp; mark paid
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {reviewFee ? (
+          <div className="space-y-4">
+            {reviewLoading ? (
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#DCE6F5] bg-[#F8FBFF] px-4 py-12 text-center text-sm text-slate-500">
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                Loading screenshot…
+              </div>
+            ) : reviewShot ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={reviewShot}
+                alt="Payment screenshot"
+                className="max-h-80 w-full rounded-xl border border-[#E4ECF7] bg-slate-50 object-contain"
+              />
+            ) : (
+              <div className="rounded-xl border border-dashed border-[#DCE6F5] bg-[#F8FBFF] px-4 py-10 text-center text-sm text-slate-500">
+                No screenshot attached
+              </div>
+            )}
+            <p className="text-sm text-slate-600">
+              Amount:{" "}
+              <span className="num font-bold text-slate-900">
+                {money(
+                  reviewFee.pendingSubmission?.amount ?? reviewFee.monthlyFee
+                )}
+              </span>
+            </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="fee-reject-reason"
+                className="text-xs font-semibold text-slate-500"
+              >
+                Rejection reason (optional)
+              </label>
+              <Input
+                id="fee-reject-reason"
+                placeholder="Payment could not be verified"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+              />
             </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </Modal>
     </div>
   );
 }

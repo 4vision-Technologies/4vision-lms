@@ -4,13 +4,32 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { useAdminActivity } from "@/components/ui/admin-activity-provider";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { CalendarDays } from "lucide-react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Modal } from "@/components/ui/modal";
+import { StatCard } from "@/components/ui/stat-card";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  FilterPills,
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const LEAVE_PAGE_SIZE = 10;
 
 type LeaveRow = {
   id: string;
@@ -38,6 +57,7 @@ type LeaveStats = {
 
 function LeavePageInner() {
   const { show } = useSnackbar();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const focusLeaveId = searchParams.get("leaveId");
   const { refresh: refreshActivity } = useAdminActivity();
@@ -53,6 +73,7 @@ function LeavePageInner() {
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [highlightId, setHighlightId] = useState<string | null>(focusLeaveId);
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -107,8 +128,23 @@ function LeavePageInner() {
     return Array.from(set).sort();
   }, [rows]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [status, batch, from, to]);
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / LEAVE_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pagedRows = rows.slice(
+    (safePage - 1) * LEAVE_PAGE_SIZE,
+    safePage * LEAVE_PAGE_SIZE
+  );
+
   async function approve(id: string) {
-    const ok = window.confirm("Approve this leave request?");
+    const ok = await confirm({
+      title: "Approve leave request?",
+      message: "The student will be marked on approved leave for these dates.",
+      confirmLabel: "Approve",
+    });
     if (!ok) return;
     setBusyId(id);
     try {
@@ -128,7 +164,12 @@ function LeavePageInner() {
       show("Enter a rejection reason", "error");
       return;
     }
-    const ok = window.confirm("Reject this leave request?");
+    const ok = await confirm({
+      title: "Reject leave request?",
+      message: "The student will see the rejection reason you entered.",
+      confirmLabel: "Reject request",
+      tone: "danger",
+    });
     if (!ok) return;
     setBusyId(rejectId);
     try {
@@ -163,79 +204,89 @@ function LeavePageInner() {
         icon={CalendarDays}
         meta={<PageMetaPill label="Pending" value={stats?.pending ?? 0} />}
       />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Total requests", value: stats?.total ?? "—" },
-          { label: "Pending", value: stats?.pending ?? "—" },
-          { label: "Approved", value: stats?.approved ?? "—" },
-          { label: "Rejected", value: stats?.rejected ?? "—" },
-        ].map((c) => (
-          <div
-            key={c.label}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-          >
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              {c.label}
-            </p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">{c.value}</p>
-          </div>
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total requests"
+          value={stats?.total ?? "—"}
+          icon={CalendarDays}
+          tone="blue"
+        />
+        <StatCard
+          label="Pending"
+          value={stats?.pending ?? "—"}
+          icon={Clock}
+          tone="amber"
+        />
+        <StatCard
+          label="Approved"
+          value={stats?.approved ?? "—"}
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <StatCard
+          label="Rejected"
+          value={stats?.rejected ?? "—"}
+          icon={XCircle}
+          tone="rose"
+        />
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-500">Status</label>
-          <select
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+      <div className="glass-card space-y-4 p-5">
+        <FilterPills
+          options={[
+            { id: "ALL", label: "All requests", count: stats?.total },
+            { id: "PENDING", label: "Pending", count: stats?.pending },
+            { id: "APPROVED", label: "Approved", count: stats?.approved },
+            { id: "REJECTED", label: "Rejected", count: stats?.rejected },
+          ]}
+          value={status}
+          onChange={setStatus}
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-500">Batch</label>
+            <Input
+              list="leave-batches"
+              placeholder="Filter batch"
+              value={batch}
+              onChange={(e) => setBatch(e.target.value)}
+              className="h-10 w-40"
+            />
+            <datalist id="leave-batches">
+              {batches.map((b) => (
+                <option key={b} value={b} />
+              ))}
+            </datalist>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-500">From</label>
+            <Input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              className="h-10"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-500">To</label>
+            <Input
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className="h-10"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void load()}
+            disabled={loading}
           >
-            <option value="ALL">All requests</option>
-            <option value="PENDING">Pending</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            Refresh
+          </Button>
         </div>
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-500">Batch</label>
-          <Input
-            list="leave-batches"
-            placeholder="Filter batch"
-            value={batch}
-            onChange={(e) => setBatch(e.target.value)}
-            className="h-10 w-40"
-          />
-          <datalist id="leave-batches">
-            {batches.map((b) => (
-              <option key={b} value={b} />
-            ))}
-          </datalist>
-        </div>
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-500">From</label>
-          <Input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="h-10"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-500">To</label>
-          <Input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="h-10"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="h-10 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white"
-        >
-          Refresh
-        </button>
       </div>
 
       {error && (
@@ -244,35 +295,39 @@ function LeavePageInner() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="glass-card table-scroll overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Batch / Course</th>
-                <th className="px-4 py-3">Leave</th>
-                <th className="px-4 py-3">Reason</th>
-                <th className="px-4 py-3">Requested</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Actions</th>
+                <th className="px-4 py-3 font-semibold">Student</th>
+                <th className="px-4 py-3 font-semibold">Batch / Course</th>
+                <th className="px-4 py-3 font-semibold">Leave</th>
+                <th className="px-4 py-3 font-semibold">Reason</th>
+                <th className="px-4 py-3 font-semibold">Requested</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                    Loading…
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={5} cols={7} />
               ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                    No leave requests found
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={7}
+                  title={
+                    error
+                      ? "Could not load leave requests"
+                      : "No leave requests found"
+                  }
+                  description={
+                    error
+                      ? "Check your connection and refresh."
+                      : "Try changing the status or date filters."
+                  }
+                />
               ) : (
-                rows.map((r) => (
+                pagedRows.map((r) => (
                   <tr
                     key={r.id}
                     id={`leave-row-${r.id}`}
@@ -313,29 +368,27 @@ function LeavePageInner() {
                     <td className="px-4 py-3">{statusBadge(r.status)}</td>
                     <td className="px-4 py-3">
                       {r.status === "PENDING" ? (
-                        <div className="flex flex-wrap gap-2">
-                          <button
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button
                             type="button"
+                            size="sm"
                             disabled={busyId === r.id}
                             onClick={() => void approve(r.id)}
-                            className={cn(
-                              "rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white",
-                              busyId === r.id && "opacity-60"
-                            )}
                           >
                             Approve
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            size="sm"
+                            variant="destructive"
                             disabled={busyId === r.id}
                             onClick={() => {
                               setRejectId(r.id);
                               setRejectReason("");
                             }}
-                            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
                           >
                             Reject
-                          </button>
+                          </Button>
                         </div>
                       ) : (
                         <span className="text-xs text-slate-400">
@@ -351,41 +404,57 @@ function LeavePageInner() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          pageCount={pageCount}
+          total={rows.length}
+          pageSize={LEAVE_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
-      {rejectId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900">Reject leave</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Provide a reason the student will see.
-            </p>
-            <textarea
-              className="mt-3 w-full rounded-xl border border-slate-200 p-3 text-sm"
-              rows={4}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Rejection reason"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600"
-                onClick={() => setRejectId(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white"
-                onClick={() => void reject()}
-              >
-                Confirm reject
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={Boolean(rejectId)}
+        onClose={() => {
+          if (busyId) return;
+          setRejectId(null);
+        }}
+        title="Reject leave request"
+        description="Provide a reason the student will see."
+        icon={XCircle}
+        tone="rose"
+        size="sm"
+        dismissible={!busyId}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={Boolean(busyId)}
+              onClick={() => setRejectId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={Boolean(busyId)}
+              onClick={() => void reject()}
+            >
+              {busyId ? "Rejecting…" : "Confirm reject"}
+            </Button>
+          </>
+        }
+      >
+        <Textarea
+          rows={4}
+          value={rejectReason}
+          onChange={(e) => setRejectReason(e.target.value)}
+          placeholder="Rejection reason"
+        />
+      </Modal>
     </div>
   );
 }

@@ -3,10 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, BookOpen, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TableEmptyRow } from "@/components/ui/data-table";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   CourseEditor,
   courseToEditorValue,
@@ -65,6 +70,7 @@ export default function EditCoursePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { show } = useSnackbar();
+  const confirm = useConfirm();
   const [value, setValue] = useState<CourseEditorValue>(emptyCourseValue);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -89,53 +95,103 @@ export default function EditCoursePage() {
   }, [params?.id]);
 
   if (loading) {
-    return <div className="p-5 text-sm text-slate-500">Loading course…</div>;
+    return (
+      <div>
+        <PageHeader
+          icon={BookOpen}
+          title="Edit course"
+          description="Loading course details…"
+        />
+        <div className="glass-card space-y-4 p-5">
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-16 w-full rounded-xl" />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (error) {
     return (
-      <div className="glass-card space-y-3 p-5">
-        <p className="text-sm text-red-600">{error}</p>
-        <Button asChild variant="secondary">
-          <Link href="/courses">Back to courses</Link>
-        </Button>
+      <div>
+        <PageHeader
+          icon={BookOpen}
+          title="Edit course"
+          description="Course details could not be loaded."
+        />
+        <div className="glass-card flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <BookOpen className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              Could not load this course
+            </p>
+            <p className="mt-1 max-w-md text-sm text-slate-500">{error}</p>
+          </div>
+          <Button asChild variant="secondary">
+            <Link href="/courses">Back to courses</Link>
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="glass-card flex flex-wrap items-start justify-between gap-3 p-5">
-        <div>
-          <p className="text-xs font-medium text-blue-600">
-            <Link href="/courses">← Courses</Link>
-          </p>
-          <h2 className="mt-1 text-lg font-semibold">Edit course</h2>
-          <p className="text-sm text-slate-500">
-            Update fees, cover, modules or lectures. Student app picks this up on
-            next refresh.
-          </p>
-        </div>
-        <Button
-          variant="destructive"
-          onClick={async () => {
-            if (!params?.id) return;
-            if (!confirm("Delete this course permanently?")) return;
-            try {
-              await api(`/courses/${params.id}`, { method: "DELETE" });
-              show("Course deleted");
-              router.push("/courses");
-            } catch (e) {
-              show(e instanceof Error ? e.message : "Delete failed", "error");
-            }
-          }}
-        >
-          Delete
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        icon={BookOpen}
+        title="Edit course"
+        description="Update fees, cover, modules or lectures. Student app picks this up on next refresh."
+        meta={
+          courseMeta ? (
+            <Badge variant={courseMeta.published ? "success" : "secondary"}>
+              {courseMeta.published ? "Published" : "Draft"}
+            </Badge>
+          ) : undefined
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="secondary">
+              <Link href="/courses">
+                <ArrowLeft className="mr-1.5 h-4 w-4" />
+                Courses
+              </Link>
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                if (!params?.id) return;
+                const ok = await confirm({
+                  title: "Delete course permanently?",
+                  message:
+                    "The course, its roadmap and enrollments will be removed. This cannot be undone.",
+                  confirmLabel: "Delete course",
+                  tone: "danger",
+                });
+                if (!ok) return;
+                try {
+                  await api(`/courses/${params.id}`, { method: "DELETE" });
+                  show("Course deleted");
+                  router.push("/courses");
+                } catch (e) {
+                  show(e instanceof Error ? e.message : "Delete failed", "error");
+                }
+              }}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" />
+              Delete
+            </Button>
+          </div>
+        }
+      />
 
       {courseMeta ? (
-        <div className="glass-card space-y-4 p-5">
+        <div className="glass-card mb-6 space-y-5 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold text-slate-900">
@@ -149,51 +205,64 @@ export default function EditCoursePage() {
                 <p className="mt-1 text-sm text-slate-400">No description</p>
               )}
             </div>
-            <Badge variant={courseMeta.published ? "success" : "secondary"}>
-              {courseMeta.published ? "Published" : "Draft"}
-            </Badge>
           </div>
 
           <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <dt className="text-xs text-slate-500">Duration</dt>
-              <dd className="font-medium">{courseMeta.durationMonths} mo</dd>
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Duration
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {courseMeta.durationMonths} mo
+              </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Fees</dt>
-              <dd className="font-medium">
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Fees
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
                 Rs {courseMeta.monthlyFee.toLocaleString()}/mo, Rs{" "}
                 {courseMeta.totalFee.toLocaleString()} total
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Instructor</dt>
-              <dd className="font-medium">
-                {courseMeta.instructorName || "-"}
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Instructor
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {courseMeta.instructorName || "—"}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Batch</dt>
-              <dd className="font-medium">{courseMeta.batch || "-"}</dd>
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Batch
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {courseMeta.batch || "—"}
+              </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Enrolled</dt>
-              <dd className="font-medium">
-                {enrollment?.totalEnrolled ??
-                  courseMeta.enrolledCount ??
-                  0}{" "}
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Enrolled
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {enrollment?.totalEnrolled ?? courseMeta.enrolledCount ?? 0}{" "}
                 total
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Active students</dt>
-              <dd className="font-medium">
-                {enrollment?.activeStudents ?? "-"}
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Active students
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {enrollment?.activeStudents ?? "—"}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Pending requests</dt>
-              <dd className="font-medium">
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Pending requests
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
                 {(enrollment?.pendingEnrollmentRequests ?? 0) > 0 ? (
                   <Link
                     href={`/courses/requests?courseId=${params.id}`}
@@ -206,30 +275,39 @@ export default function EditCoursePage() {
                 )}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-slate-500">Category</dt>
-              <dd className="font-medium">{courseMeta.category}</dd>
+            <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Category
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {courseMeta.category}
+              </dd>
             </div>
           </dl>
 
           <div>
-            <h4 className="mb-2 font-semibold">Enrolled students</h4>
-            <div className="table-scroll overflow-hidden rounded-xl border border-slate-100">
+            <h4 className="mb-2 text-sm font-semibold text-slate-900">
+              Enrolled students
+            </h4>
+            <div className="table-scroll overflow-hidden rounded-xl border border-[#E4ECF7]">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50/80 text-slate-500">
+                <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Name</th>
-                    <th className="px-4 py-2.5 font-medium">Email</th>
-                    <th className="px-4 py-2.5 font-medium">Batch</th>
-                    <th className="px-4 py-2.5 font-medium">Enrolled</th>
-                    <th className="px-4 py-2.5 font-medium">Fees</th>
-                    <th className="px-4 py-2.5 font-medium">Attendance</th>
-                    <th className="px-4 py-2.5 font-medium">Status</th>
+                    <th className="px-4 py-2.5 font-semibold">Name</th>
+                    <th className="px-4 py-2.5 font-semibold">Email</th>
+                    <th className="px-4 py-2.5 font-semibold">Batch</th>
+                    <th className="px-4 py-2.5 font-semibold">Enrolled</th>
+                    <th className="px-4 py-2.5 font-semibold">Fees</th>
+                    <th className="px-4 py-2.5 font-semibold">Attendance</th>
+                    <th className="px-4 py-2.5 font-semibold">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(enrollment?.students ?? []).map((s) => (
-                    <tr key={s.id} className="border-t border-slate-100">
+                    <tr
+                      key={s.id}
+                      className="border-t border-[#EEF3FA] transition-colors hover:bg-[#F8FBFF]"
+                    >
                       <td className="px-4 py-3">
                         <Link
                           href={`/users/${s.id}`}
@@ -241,7 +319,7 @@ export default function EditCoursePage() {
                       <td className="px-4 py-3 text-xs text-slate-600">
                         {s.email}
                       </td>
-                      <td className="px-4 py-3">{s.batch || "-"}</td>
+                      <td className="px-4 py-3">{s.batch || "—"}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {s.enrolledAt}
                       </td>
@@ -249,10 +327,10 @@ export default function EditCoursePage() {
                         {s.feeStatus ? (
                           <Badge variant="outline">{s.feeStatus}</Badge>
                         ) : (
-                          "-"
+                          "—"
                         )}
                       </td>
-                      <td className="px-4 py-3 font-medium">
+                      <td className="num px-4 py-3 font-semibold">
                         {s.attendancePercent}%
                       </td>
                       <td className="px-4 py-3 text-xs">
@@ -262,14 +340,11 @@ export default function EditCoursePage() {
                     </tr>
                   ))}
                   {(enrollment?.students ?? []).length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        className="px-4 py-8 text-center text-slate-500"
-                      >
-                        No enrolled students yet
-                      </td>
-                    </tr>
+                    <TableEmptyRow
+                      colSpan={7}
+                      title="No enrolled students yet"
+                      description="Students appear here once they enroll in this course."
+                    />
                   ) : null}
                 </tbody>
               </table>

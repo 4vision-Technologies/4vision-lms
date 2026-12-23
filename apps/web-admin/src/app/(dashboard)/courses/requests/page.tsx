@@ -7,8 +7,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { ClipboardList } from "lucide-react";
+import {
+  FilterPills,
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
+import { ClipboardList, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 10;
 
 type EnrollmentRequestRow = {
   id: string;
@@ -50,6 +58,7 @@ export default function EnrollmentRequestsPage() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,6 +85,14 @@ export default function EnrollmentRequestsPage() {
     const all = rows.length;
     return { all, shown: rows.length };
   }, [rows]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab]);
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pagedRows = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   async function review(id: string, action: "approve" | "reject") {
     setBusyId(id);
@@ -104,51 +121,47 @@ export default function EnrollmentRequestsPage() {
       />
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.key || "all"}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-              tab === t.key
-                ? "bg-blue-600 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="glass-card flex flex-wrap items-center justify-between gap-3 p-4">
+        <FilterPills
+          options={TABS.map((t) => ({ id: t.key, label: t.label }))}
+          value={tab}
+          onChange={setTab}
+        />
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          className="ml-auto"
+          disabled={loading}
           onClick={() => void load()}
         >
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           Refresh
         </Button>
       </div>
 
       <div className="glass-card table-scroll overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-3 text-sm text-slate-500">
-          {loading ? "Loading…" : `${counts.shown} request(s)`}
+          {loading && rows.length === 0
+            ? "Loading…"
+            : `${counts.shown} request(s)`}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50/80 text-slate-500">
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
-                <th className="px-5 py-3 font-medium">Student</th>
-                <th className="px-5 py-3 font-medium">Email</th>
-                <th className="px-5 py-3 font-medium">Course</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                <th className="px-5 py-3 font-medium">Requested</th>
-                <th className="px-5 py-3 font-medium">Actions</th>
+                <th className="px-5 py-3 font-semibold">Student</th>
+                <th className="px-5 py-3 font-semibold">Email</th>
+                <th className="px-5 py-3 font-semibold">Course</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Requested</th>
+                <th className="px-5 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {loading && rows.length === 0 ? (
+                <TableSkeletonRows rows={5} cols={6} />
+              ) : null}
+              {pagedRows.map((r) => (
                 <tr key={r.id} className="border-t border-slate-100">
                   <td className="px-5 py-3.5">
                     <Link
@@ -191,24 +204,38 @@ export default function EnrollmentRequestsPage() {
                         </Button>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-400">-</span>
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </td>
                 </tr>
               ))}
               {!loading && rows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-8 text-center text-slate-500"
-                  >
-                    No enrollment requests
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={6}
+                  title={
+                    error
+                      ? "Could not load enrollment requests"
+                      : "No enrollment requests"
+                  }
+                  description={
+                    error
+                      ? "Check your connection and refresh."
+                      : tab
+                        ? "Try the All tab to see requests in other states."
+                        : "New requests will appear here as students apply."
+                  }
+                />
               ) : null}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          pageCount={pageCount}
+          total={rows.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

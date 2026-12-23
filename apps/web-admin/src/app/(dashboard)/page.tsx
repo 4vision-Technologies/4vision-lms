@@ -39,6 +39,7 @@ import { useNotifications } from "@/components/ui/notifications-provider";
 import { useAdminActivity } from "@/components/ui/admin-activity-provider";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { DashboardSkeleton } from "@/components/ui/skeleton";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import {
   AttendanceChart,
   CoursePerformanceList,
@@ -733,6 +734,7 @@ export default function DashboardPage() {
 
   return (
     <div className="page-enter space-y-7">
+      <Breadcrumbs className="mb-0" />
       {/* Welcome */}
       <section className="glass-card relative overflow-hidden bg-gradient-to-r from-white via-white to-blue-50/70 p-5 sm:p-6">
         <div

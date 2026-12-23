@@ -2,10 +2,14 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Image as ImageIcon, MessageSquare, Send, Smile, ImagePlus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useChatInbox } from "@/components/ui/chat-inbox-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { compressImageFile } from "@/lib/compress-image";
 import {
   emitChatTyping,
@@ -68,6 +72,7 @@ function InboxPageInner() {
   const userIdParam = searchParams.get("userId")?.trim() || "";
   const { refresh } = useChatInbox();
   const [threads, setThreads] = useState<Thread[]>([]);
+  const [listLoading, setListLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [active, setActive] = useState<Thread | null>(null);
   const [text, setText] = useState("");
@@ -95,6 +100,8 @@ function InboxPageInner() {
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load chats");
+    } finally {
+      setListLoading(false);
     }
   }, []);
 
@@ -213,14 +220,7 @@ function InboxPageInner() {
     scrollMessagesToEnd();
   }, [active?.messages?.length, scrollMessagesToEnd]);
 
-  useEffect(() => {
-    if (!previewSrc) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setPreviewSrc(null);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [previewSrc]);
+  const unreadTotal = threads.reduce((sum, t) => sum + (t.unreadByAdmin || 0), 0);
 
   async function sendPayload(payload: {
     text?: string;
@@ -301,22 +301,48 @@ function InboxPageInner() {
 
   return (
     <>
+      <PageHeader
+        icon={MessageSquare}
+        title="Chat Inbox"
+        description="Reply to students and staff in real time. Photos open full size."
+        meta={
+          <>
+            <PageMetaPill label="Chats" value={threads.length} />
+            {unreadTotal > 0 ? (
+              <PageMetaPill label="Unread" value={unreadTotal} />
+            ) : null}
+          </>
+        }
+      />
       {/* Fixed WhatsApp-style pane — only thread list + messages scroll */}
       <div
-        className="grid min-h-0 gap-3 lg:grid-cols-[300px_minmax(0,1fr)]"
-        style={{ height: "calc(100vh - 7.5rem)" }}
+        className="grid min-h-[520px] gap-3 lg:grid-cols-[300px_minmax(0,1fr)]"
+        style={{ height: "calc(100vh - 12.75rem)" }}
       >
         <div className="glass-card flex min-h-0 flex-col overflow-hidden">
-          <div className="shrink-0 border-b border-slate-100 px-4 py-3">
-            <h2 className="text-base font-semibold">Chat inbox</h2>
-            <p className="text-xs text-slate-500">
+          <div className="shrink-0 border-b border-[#E4ECF7] px-4 py-3.5">
+            <h2 className="text-sm font-semibold text-slate-900">Conversations</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
               Tap a chat. Photos open full size.
             </p>
             {error ? (
-              <p className="mt-2 text-xs text-red-600">{error}</p>
+              <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-600">
+                {error}
+              </p>
             ) : null}
           </div>
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+            {listLoading && threads.length === 0
+              ? Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 px-3 py-3">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton className="h-3.5 w-2/3" />
+                      <Skeleton className="h-3 w-full" />
+                    </div>
+                  </div>
+                ))
+              : null}
             {threads.map((t) => {
               const activeRow = selectedId === t.id;
               return (
@@ -327,8 +353,8 @@ function InboxPageInner() {
                   className={cn(
                     "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition",
                     activeRow
-                      ? "bg-blue-600 text-white"
-                      : "hover:bg-slate-50"
+                      ? "bg-[#2563EB] text-white shadow-sm shadow-blue-600/25"
+                      : "hover:bg-[#F4F8FE]"
                   )}
                 >
                   <div className="min-w-0">
@@ -367,23 +393,37 @@ function InboxPageInner() {
                 </button>
               );
             })}
-            {threads.length === 0 && !error ? (
-              <p className="px-3 py-8 text-center text-sm text-slate-500">
-                No chats yet
-              </p>
+            {!listLoading && threads.length === 0 && !error ? (
+              <div className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F4F8FE] text-slate-400">
+                  <MessageSquare className="h-4 w-4" />
+                </span>
+                <p className="text-sm font-medium text-slate-600">No chats yet</p>
+                <p className="text-xs text-slate-500">
+                  New student messages will appear here.
+                </p>
+              </div>
             ) : null}
           </div>
         </div>
 
         <div className="glass-card flex min-h-0 flex-col overflow-hidden">
           {!active ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-sm text-slate-500">
-              Select a conversation
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F4F8FE] text-slate-400">
+                <MessageSquare className="h-5 w-5" />
+              </span>
+              <p className="text-sm font-semibold text-slate-900">
+                Select a conversation
+              </p>
+              <p className="max-w-xs text-xs text-slate-500">
+                Pick a chat from the list to read messages and reply as admin.
+              </p>
             </div>
           ) : (
             <>
-              <div className="shrink-0 border-b border-slate-200 px-4 py-3">
-                <p className="font-semibold">
+              <div className="shrink-0 border-b border-[#E4ECF7] px-4 py-3">
+                <p className="text-sm font-semibold text-slate-900">
                   {active.userName}, {active.userRole}
                 </p>
                 <p className="text-xs text-slate-500">
@@ -393,7 +433,7 @@ function InboxPageInner() {
 
               <div
                 ref={messagesRef}
-                className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50/60 px-4 py-4"
+                className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#F8FBFF] px-4 py-4"
               >
                 {(active.messages || []).map((m) => {
                   const mine = m.senderRole === "ADMIN";
@@ -410,8 +450,8 @@ function InboxPageInner() {
                         className={cn(
                           "max-w-[min(85%,28rem)] rounded-2xl px-3 py-2 text-sm shadow-sm",
                           mine
-                            ? "rounded-br-md bg-blue-600 text-white"
-                            : "rounded-bl-md border border-slate-200 bg-white text-slate-800"
+                            ? "rounded-br-md bg-[#2563EB] text-white"
+                            : "rounded-bl-md border border-[#E4ECF7] bg-white text-slate-800"
                         )}
                       >
                         <p
@@ -464,10 +504,15 @@ function InboxPageInner() {
                     </div>
                   );
                 })}
+                {(active.messages || []).length === 0 ? (
+                  <p className="py-10 text-center text-sm text-slate-500">
+                    No messages in this conversation yet.
+                  </p>
+                ) : null}
               </div>
 
               {showEmoji ? (
-                <div className="flex shrink-0 flex-wrap gap-1 border-t border-slate-100 bg-white px-3 py-2">
+                <div className="flex shrink-0 flex-wrap gap-1 border-t border-[#E4ECF7] bg-white px-3 py-2">
                   {EMOJIS.map((e) => (
                     <button
                       key={e}
@@ -483,7 +528,7 @@ function InboxPageInner() {
 
               <form
                 onSubmit={onSend}
-                className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white p-3"
+                className="flex shrink-0 items-center gap-2 border-t border-[#E4ECF7] bg-white p-3"
               >
                 <input
                   ref={fileRef}
@@ -500,20 +545,24 @@ function InboxPageInner() {
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
+                  size="icon"
                   disabled={sending}
+                  aria-label="Insert emoji"
+                  title="Emoji"
                   onClick={() => setShowEmoji((v) => !v)}
                 >
-                  😊
+                  <Smile className="h-4 w-4" />
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
+                  size="icon"
                   disabled={sending}
+                  aria-label="Attach image"
+                  title="Attach image"
                   onClick={() => fileRef.current?.click()}
                 >
-                  📷
+                  <ImagePlus className="h-4 w-4" />
                 </Button>
                 <Input
                   value={text}
@@ -522,6 +571,7 @@ function InboxPageInner() {
                   className="h-10"
                 />
                 <Button type="submit" disabled={sending || !text.trim()}>
+                  <Send className="mr-1.5 h-3.5 w-3.5" />
                   {sending ? "…" : "Send"}
                 </Button>
               </form>
@@ -530,60 +580,43 @@ function InboxPageInner() {
         </div>
       </div>
 
-      {previewSrc ? (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-3 sm:p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Image preview"
-          onClick={() => setPreviewSrc(null)}
-        >
-          {/* Always-visible close — never clipped by tall images */}
-          <button
-            type="button"
-            className="absolute right-3 top-3 z-[210] flex h-11 w-11 items-center justify-center rounded-full bg-white text-2xl font-bold leading-none text-slate-800 shadow-lg hover:bg-slate-100 sm:right-6 sm:top-6"
-            aria-label="Close"
-            onClick={() => setPreviewSrc(null)}
-          >
-            ×
-          </button>
-
-          <div
-            className="relative flex max-h-[min(88vh,900px)] w-full max-w-[min(920px,96vw)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-              <p className="text-sm font-semibold text-slate-800">
-                Screenshot / photo
-              </p>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewSrc}
-                  download="chat-photo.jpg"
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Download
-                </a>
-                <button
-                  type="button"
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
-                  onClick={() => setPreviewSrc(null)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-slate-100 p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={previewSrc}
-                alt="Full size"
-                className="mx-auto max-h-[min(72vh,720px)] w-auto max-w-full object-contain"
-              />
-            </div>
+      <Modal
+        open={Boolean(previewSrc)}
+        onClose={() => setPreviewSrc(null)}
+        title="Screenshot / photo"
+        description="Full-size attachment from this conversation"
+        icon={ImageIcon}
+        tone="blue"
+        size="xl"
+        bodyClassName="bg-[#F8FBFF]"
+        footer={
+          <div className="flex w-full items-center justify-end gap-2">
+            {previewSrc ? (
+              <a
+                href={previewSrc}
+                download="chat-photo.jpg"
+                className="inline-flex h-10 items-center rounded-xl border border-[#DCE6F5] bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700"
+              >
+                Download
+              </a>
+            ) : null}
+            <Button type="button" onClick={() => setPreviewSrc(null)}>
+              Close
+            </Button>
           </div>
-        </div>
-      ) : null}
+        }
+      >
+        {previewSrc ? (
+          <div className="flex items-center justify-center overflow-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewSrc}
+              alt="Full size"
+              className="mx-auto max-h-[70vh] w-auto max-w-full object-contain"
+            />
+          </div>
+        ) : null}
+      </Modal>
     </>
   );
 }

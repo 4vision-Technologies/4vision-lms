@@ -6,16 +6,16 @@ import {
   BookOpen,
   Plus,
   RefreshCw,
-  Search,
   Star,
   Trash2,
   Users,
-  X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { SearchInput } from "@/components/ui/search-input";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { CourseDocCover } from "@/components/courses/course-doc-cover";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,6 +51,7 @@ const PAGE_SIZE = 6;
 
 export default function CoursesPage() {
   const { show } = useSnackbar();
+  const confirm = useConfirm();
   const [courses, setCourses] = useState<Course[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -145,13 +146,13 @@ export default function CoursesPage() {
   }, [load, show]);
 
   async function deleteCourse(c: Course) {
-    if (
-      !confirm(
-        `Delete “${c.title}” permanently? Students will lose this course tile.`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Delete course permanently?",
+      message: `“${c.title}” and its roadmap will be removed. Students will lose this course tile.`,
+      confirmLabel: "Delete course",
+      tone: "danger",
+    });
+    if (!ok) return;
     setDeletingId(c.id);
     try {
       await api(`/courses/${c.id}`, { method: "DELETE" });
@@ -213,25 +214,12 @@ export default function CoursesPage() {
 
       <div className="glass-card space-y-4 p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search courses by title, category, batch…"
-              className="pl-9 pr-9"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search courses by title, category, batch…"
+            className="w-full lg:max-w-sm"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <FilterPills
               options={[
@@ -242,18 +230,19 @@ export default function CoursesPage() {
               value={statusTab}
               onChange={(v) => setStatusTab(v as "all" | "published" | "draft")}
             />
-            <select
+            <NativeSelect
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
               aria-label="Sort courses"
-              className="h-9 rounded-xl border border-[#DCE6F5] bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm shadow-slate-900/[0.02] transition-colors hover:border-blue-200 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              wrapperClassName="w-auto min-w-[168px]"
+              className="h-9 text-xs font-semibold text-slate-700"
             >
               <option value="popular">Most enrolled</option>
               <option value="rated">Highest rated</option>
               <option value="title">Title A–Z</option>
               <option value="fee-asc">Fee low → high</option>
               <option value="fee-desc">Fee high → low</option>
-            </select>
+            </NativeSelect>
           </div>
         </div>
 

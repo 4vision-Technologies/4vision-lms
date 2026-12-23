@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { FolderKanban } from "lucide-react";
+import { FolderKanban, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { readListCache, writeListCache } from "@/lib/list-cache";
 import {
@@ -13,10 +13,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { SearchInput } from "@/components/ui/search-input";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { PaginationBar } from "@/components/ui/data-table";
+import {
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
+import { cn } from "@/lib/utils";
 
 const CACHE_KEY = "lms_cache_interns_v1";
 
@@ -305,6 +312,7 @@ export default function InternsPage() {
             disabled={loading}
             onClick={() => refresh().catch((e) => show(String(e)))}
           >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
         }
@@ -325,10 +333,10 @@ export default function InternsPage() {
               {query ? ` matching “${query}”` : ""}
             </p>
           </div>
-          <Input
+          <SearchInput
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
+            onChange={(v) => {
+              setQuery(v);
               setPage(1);
             }}
             placeholder="Search interns by name, email, track…"
@@ -337,33 +345,45 @@ export default function InternsPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50/80 text-slate-500">
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
               <tr>
-                <th className="px-5 py-3 font-medium">Name</th>
-                <th className="px-5 py-3 font-medium">Email / Phone</th>
-                <th className="px-5 py-3 font-medium">Department</th>
-                <th className="px-5 py-3 font-medium">Track / Role</th>
-                <th className="px-5 py-3 font-medium">Batch</th>
-                <th className="px-5 py-3 font-medium">Internship</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                <th className="px-5 py-3 font-medium">Projects</th>
-                <th className="px-5 py-3 font-medium">Chat</th>
+                <th className="px-5 py-3 font-semibold">Name</th>
+                <th className="px-5 py-3 font-semibold">Email / Phone</th>
+                <th className="px-5 py-3 font-semibold">Department</th>
+                <th className="px-5 py-3 font-semibold">Track / Role</th>
+                <th className="px-5 py-3 font-semibold">Batch</th>
+                <th className="px-5 py-3 font-semibold">Internship</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Projects</th>
+                <th className="px-5 py-3 font-semibold">Chat</th>
               </tr>
             </thead>
             <tbody>
-              {visibleInterns.length === 0 && !loading ? (
-                <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-slate-500">
-                    {query ? "No interns match this search" : "No interns yet"}
-                  </td>
-                </tr>
+              {loading && interns.length === 0 ? (
+                <TableSkeletonRows rows={5} cols={9} />
+              ) : visibleInterns.length === 0 ? (
+                <TableEmptyRow
+                  colSpan={9}
+                  icon={FolderKanban}
+                  title={
+                    query ? "No interns match this search" : "No interns yet"
+                  }
+                  description={
+                    query
+                      ? "Try a different name, email, track or batch."
+                      : "Intern accounts appear here once they are created."
+                  }
+                />
               ) : null}
               {visibleInterns.map((i) => {
                 const { count, avg } = projectSummaryFor(i.id);
                 const batch =
                   [i.batch, i.batchName].filter(Boolean).join(", ") || "Not set";
                 return (
-                  <tr key={i.id} className="border-t border-[#EEF3FA]">
+                  <tr
+                    key={i.id}
+                    className="border-t border-[#EEF3FA] transition-colors hover:bg-[#F8FBFF]"
+                  >
                     <td className="px-5 py-3.5">
                       <Link
                         href={`/users/${i.id}`}
@@ -422,7 +442,7 @@ export default function InternsPage() {
       </div>
 
       <div className="glass-card space-y-4 p-5">
-        <h3 className="font-semibold">Assign new project</h3>
+        <h3 className="text-sm font-semibold text-slate-900">Assign new project</h3>
         <form
           className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
           onSubmit={onCreateProject}
@@ -457,8 +477,7 @@ export default function InternsPage() {
           </div>
           <div className="space-y-1.5">
             <Label>Intern</Label>
-            <select
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+            <NativeSelect
               value={projectForm.internId}
               onChange={(e) =>
                 setProjectForm({ ...projectForm, internId: e.target.value })
@@ -471,7 +490,7 @@ export default function InternsPage() {
                   {i.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-1.5">
             <Label>Deadline</Label>
@@ -507,7 +526,7 @@ export default function InternsPage() {
         {projects.map((p) => (
           <div key={p.id} className="glass-card p-5">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="font-semibold">{p.title}</h3>
+              <h3 className="text-sm font-semibold text-slate-900">{p.title}</h3>
               <Badge variant="secondary">{p.status}</Badge>
             </div>
             {p.description ? (
@@ -530,7 +549,7 @@ export default function InternsPage() {
       </div>
 
       <div className="glass-card p-5">
-        <h3 className="mb-3 font-semibold">Intern tasks</h3>
+        <h3 className="mb-3 text-sm font-semibold text-slate-900">Intern tasks</h3>
         <ul className="space-y-2 text-sm">
           {internTasks.map((t) => (
             <li

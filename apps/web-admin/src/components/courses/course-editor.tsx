@@ -5,6 +5,7 @@ import { Plus, Trash2, GripVertical } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -321,8 +322,7 @@ export function CourseEditor({
         <div className="space-y-2">
           <Label>Category (student app tabs)</Label>
           {categoryOptions.length > 0 ? (
-            <select
-              className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+            <NativeSelect
               value={value.category}
               onChange={(e) => set("category", e.target.value)}
             >
@@ -331,7 +331,7 @@ export function CourseEditor({
                   {name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           ) : (
             <Input
               value={value.category}
@@ -406,9 +406,9 @@ export function CourseEditor({
             Use monthly × months = Rs {suggestedTotal.toLocaleString()}
           </button>
         </div>
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 md:col-span-2">
+        <div className="flex items-center justify-between rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3 md:col-span-2">
           <div>
-            <p className="text-sm font-medium">Published to student app</p>
+            <p className="text-sm font-semibold text-slate-900">Published to student app</p>
             <p className="text-xs text-slate-500">
               Students see this course live after save
             </p>
@@ -418,9 +418,9 @@ export function CourseEditor({
             onCheckedChange={(checked) => set("published", checked)}
           />
         </div>
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 md:col-span-2">
+        <div className="flex items-center justify-between rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3 md:col-span-2">
           <div>
-            <p className="text-sm font-medium">Allow enrollment requests</p>
+            <p className="text-sm font-semibold text-slate-900">Allow enrollment requests</p>
             <p className="text-xs text-slate-500">
               Students submit a request; admin approves before access
             </p>
@@ -434,8 +434,7 @@ export function CourseEditor({
         </div>
         <div className="space-y-2 md:col-span-2">
           <Label>Course instructor</Label>
-          <select
-            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+          <NativeSelect
             value={value.instructorId}
             onChange={(e) => {
               const id = e.target.value;
@@ -454,7 +453,7 @@ export function CourseEditor({
                 {u.fullName || u.name || u.email}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {value.instructorId ? (
           <>
@@ -481,14 +480,14 @@ export function CourseEditor({
 
       <div className="glass-card space-y-4 p-5">
         <div>
-          <h3 className="font-semibold">Cover image</h3>
+          <h3 className="text-sm font-semibold text-slate-900">Cover image</h3>
           <p className="text-sm text-slate-500">
             Upload a photo or paste an image URL. Shown on admin tiles and in the
             student app.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-          <div className="h-36 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+          <div className="h-36 overflow-hidden rounded-2xl border border-[#E4ECF7] bg-[#F8FBFF]">
             {value.thumbnailUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -548,7 +547,7 @@ export function CourseEditor({
 
       <div className="glass-card space-y-4 p-5">
         <div>
-          <h3 className="font-semibold">Details & roadmap</h3>
+          <h3 className="text-sm font-semibold text-slate-900">Details & roadmap</h3>
           <p className="text-sm text-slate-500">
             Course summary plus modules and lectures. Edit freely anytime.
           </p>
@@ -560,7 +559,6 @@ export function CourseEditor({
             value={value.description}
             onChange={(e) => set("description", e.target.value)}
             placeholder="What students will learn, who it is for, outcomes…"
-            className="rounded-xl border-slate-200 focus-visible:ring-blue-500"
           />
         </div>
 
@@ -568,7 +566,7 @@ export function CourseEditor({
           {value.outline.map((section, si) => (
             <div
               key={section.key}
-              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+              className="rounded-2xl border border-[#E4ECF7] bg-[#F8FBFF] p-4"
             >
               <div className="mb-3 flex items-start gap-2">
                 <GripVertical className="mt-2.5 h-4 w-4 text-slate-300" />
@@ -602,7 +600,7 @@ export function CourseEditor({
                 {section.topics.map((topic, ti) => (
                   <div
                     key={topic.key}
-                    className="grid gap-2 rounded-xl border border-slate-200 bg-white p-2 md:grid-cols-[1fr_100px_auto]"
+                    className="grid gap-2 rounded-xl border border-[#E4ECF7] bg-white p-2.5 md:grid-cols-[1fr_100px_auto]"
                   >
                     <Input
                       value={topic.title}
@@ -685,7 +683,7 @@ export function CourseEditor({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 border-t border-[#EAF1FA] pt-1">
         <Button type="button" onClick={onSave} disabled={saving || !value.title.trim()}>
           {saving ? "Saving…" : submitLabel}
         </Button>

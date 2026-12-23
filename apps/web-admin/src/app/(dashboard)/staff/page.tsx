@@ -11,13 +11,27 @@ import {
 } from "@/lib/account-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { SearchInput } from "@/components/ui/search-input";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
 import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
-import { Input } from "@/components/ui/input";
-import { PaginationBar } from "@/components/ui/data-table";
-import { BriefcaseBusiness } from "lucide-react";
+import {
+  PaginationBar,
+  TableEmptyRow,
+  TableSkeletonRows,
+} from "@/components/ui/data-table";
+import {
+  BriefcaseBusiness,
+  MessageSquare,
+  Pencil,
+  RefreshCw,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const CACHE_KEY = "lms_cache_staff_v2";
 
@@ -181,6 +195,7 @@ function fmtTime(iso: string | null | undefined) {
 
 function StaffPageInner() {
   const { show } = useSnackbar();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const taskChatId = (searchParams.get("taskChat") || "").trim();
   const [staff, setStaff] = useState<StaffRow[]>([]);
@@ -319,7 +334,13 @@ function StaffPageInner() {
   }
 
   async function removeTask(t: TaskRow) {
-    if (!window.confirm(`Delete "${t.title}"? Student will be notified.`)) return;
+    const ok = await confirm({
+      title: "Delete assignment?",
+      message: `“${t.title}” will be removed. Student will be notified.`,
+      confirmLabel: "Delete assignment",
+      tone: "danger",
+    });
+    if (!ok) return;
     setActingId(t.id);
     try {
       await api(`/tasks/${t.id}`, { method: "DELETE" });
@@ -410,6 +431,7 @@ function StaffPageInner() {
             disabled={loading}
             onClick={() => refresh().catch((e) => show(String(e)))}
           >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
         }
@@ -430,10 +452,10 @@ function StaffPageInner() {
               {query ? ` matching “${query}”` : ""}
             </p>
           </div>
-          <Input
+          <SearchInput
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
+            onChange={(v) => {
+              setQuery(v);
               setPage(1);
             }}
             placeholder="Search teachers by name, email, track…"
@@ -441,20 +463,23 @@ function StaffPageInner() {
           />
         </div>
         <table className="w-full text-left text-sm">
-          <thead>
+          <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
             <tr>
-              <th className="px-5 py-3 font-medium">Name</th>
-              <th className="px-5 py-3 font-medium">Email / Role</th>
-              <th className="px-5 py-3 font-medium">Today</th>
-              <th className="px-5 py-3 font-medium">In / Out</th>
-              <th className="px-5 py-3 font-medium">Worked</th>
-              <th className="px-5 py-3 font-medium">Missing</th>
-              <th className="px-5 py-3 font-medium">Courses</th>
-              <th className="px-5 py-3 font-medium">Account</th>
-              <th className="px-5 py-3 font-medium">Details</th>
+              <th className="px-5 py-3 font-semibold">Name</th>
+              <th className="px-5 py-3 font-semibold">Email / Role</th>
+              <th className="px-5 py-3 font-semibold">Today</th>
+              <th className="px-5 py-3 font-semibold">In / Out</th>
+              <th className="px-5 py-3 font-semibold">Worked</th>
+              <th className="px-5 py-3 font-semibold">Missing</th>
+              <th className="px-5 py-3 font-semibold">Courses</th>
+              <th className="px-5 py-3 font-semibold">Account</th>
+              <th className="px-5 py-3 font-semibold">Details</th>
             </tr>
           </thead>
           <tbody>
+            {loading && staff.length === 0 ? (
+              <TableSkeletonRows rows={5} cols={9} />
+            ) : null}
             {visibleStaff.map((s) => {
               const stats = s.teachingStats;
               const courseLine =
@@ -474,7 +499,7 @@ function StaffPageInner() {
                   : "No topics completed yet";
               return (
                 <Fragment key={s.id}>
-                  <tr className="border-t border-slate-100">
+                  <tr className="border-t border-[#EEF3FA] transition-colors hover:bg-[#F8FBFF]">
                     <td className="px-5 py-3.5">
                       <Link
                         href={`/users/${s.id}`}
@@ -546,7 +571,7 @@ function StaffPageInner() {
                     </td>
                   </tr>
                   {expanded ? (
-                    <tr className="bg-slate-50/70">
+                    <tr className="bg-[#F8FBFF]">
                       <td colSpan={9} className="px-5 py-4">
                         <div className="grid gap-4 md:grid-cols-3">
                           <div>
@@ -602,13 +627,20 @@ function StaffPageInner() {
               );
             })}
             {visibleStaff.length === 0 && !loading ? (
-              <tr>
-                <td colSpan={9} className="px-5 py-8 text-center text-slate-500">
-                  {query
+              <TableEmptyRow
+                colSpan={9}
+                icon={BriefcaseBusiness}
+                title={
+                  query
                     ? "No teachers match this search"
-                    : "No teachers yet. Add from Users as Teacher."}
-                </td>
-              </tr>
+                    : "No teachers yet"
+                }
+                description={
+                  query
+                    ? "Try a different name, email, track or designation."
+                    : "Add from Users as Teacher to see them here."
+                }
+              />
             ) : null}
           </tbody>
         </table>
@@ -622,7 +654,7 @@ function StaffPageInner() {
       </div>
 
       <div className="glass-card p-5">
-        <h3 className="mb-1 font-semibold">Student assignments</h3>
+        <h3 className="mb-1 text-sm font-semibold text-slate-900">Student assignments</h3>
         <p className="mb-3 text-xs text-slate-500">
           Live from teacher app. Edit or delete here too. Refreshes every 15s.
         </p>
@@ -648,7 +680,7 @@ function StaffPageInner() {
       </div>
 
       <div className="glass-card p-5">
-        <h3 className="mb-3 font-semibold">Staff tasks</h3>
+        <h3 className="mb-3 text-sm font-semibold text-slate-900">Staff tasks</h3>
         <ul className="space-y-2 text-sm">
           {staffTasks.map((t) => (
             <li
@@ -670,101 +702,79 @@ function StaffPageInner() {
         </ul>
       </div>
 
-      {editTask ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => {
-            if (actingId) return;
-            setEditTask(null);
-          }}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold">Edit assignment</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              {editTask.assignedToName || "Assignee"}
-            </p>
-            <input
-              className="mt-4 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+      <Modal
+        open={Boolean(editTask)}
+        onClose={() => {
+          if (actingId) return;
+          setEditTask(null);
+        }}
+        title="Edit assignment"
+        description={editTask?.assignedToName || "Assignee"}
+        icon={Pencil}
+        tone="blue"
+        size="md"
+        dismissible={!actingId}
+        footer={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={actingId === editTask?.id || !editTitle.trim()}
+              onClick={() => void saveEdit()}
+            >
+              Save
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={actingId === editTask?.id}
+              onClick={() => setEditTask(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        }
+      >
+        {editTask ? (
+          <div className="space-y-3">
+            <Input
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
               placeholder="Title"
+              aria-label="Assignment title"
             />
-            <textarea
-              className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            <Textarea
               rows={4}
               value={editDescription}
               onChange={(e) => setEditDescription(e.target.value)}
               placeholder="Instructions"
+              aria-label="Assignment instructions"
             />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                disabled={actingId === editTask.id || !editTitle.trim()}
-                onClick={() => void saveEdit()}
-              >
-                Save
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={actingId === editTask.id}
-                onClick={() => setEditTask(null)}
-              >
-                Cancel
-              </Button>
-            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </Modal>
 
-      {chatTask ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => {
-            if (actingId) return;
-            setChatTask(null);
-          }}
-        >
-          <div
-            className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold">{chatTask.title}</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              {chatTask.assignedToName || "Student"}
-              {typeof chatTask.spentMinutes === "number"
-                ? `, ${chatTask.spentMinutes}m worked`
-                : ""}
-            </p>
-            <div className="mt-3 flex-1 space-y-2 overflow-y-auto rounded-xl bg-slate-50 p-3 text-sm">
-              {(chatTask.chat || []).length === 0 ? (
-                <p className="text-slate-500">No messages yet</p>
-              ) : (
-                (chatTask.chat || []).map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-xl px-3 py-2 ${
-                      m.senderRole === "ADMIN"
-                        ? "ml-6 bg-blue-600 text-white"
-                        : "mr-6 bg-white text-slate-800"
-                    }`}
-                  >
-                    <div className="text-[11px] opacity-70">
-                      {m.senderName}, {m.sentAt.slice(11, 16) || m.sentAt}
-                    </div>
-                    <div>{m.text}</div>
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <input
-                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+      <Modal
+        open={Boolean(chatTask)}
+        onClose={() => {
+          if (actingId) return;
+          setChatTask(null);
+        }}
+        title={chatTask?.title || "Task chat"}
+        description={
+          chatTask
+            ? `${chatTask.assignedToName || "Student"}${
+                typeof chatTask.spentMinutes === "number"
+                  ? `, ${chatTask.spentMinutes}m worked`
+                  : ""
+              }`
+            : undefined
+        }
+        icon={MessageSquare}
+        tone="blue"
+        size="md"
+        dismissible={!actingId}
+        footer={
+          <div className="flex w-full flex-col gap-2">
+            <div className="flex gap-2">
+              <Input
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder="Reply to student…"
@@ -773,23 +783,46 @@ function StaffPageInner() {
                 }}
               />
               <Button
-                disabled={actingId === chatTask.id || !chatText.trim()}
+                disabled={actingId === chatTask?.id || !chatText.trim()}
                 onClick={() => void sendTaskChat()}
               >
                 Send
               </Button>
             </div>
             <Button
-              className="mt-2"
               variant="secondary"
-              disabled={actingId === chatTask.id}
+              disabled={actingId === chatTask?.id}
               onClick={() => setChatTask(null)}
             >
               Close
             </Button>
           </div>
-        </div>
-      ) : null}
+        }
+      >
+        {chatTask ? (
+          <div className="flex-1 space-y-2 overflow-y-auto rounded-xl border border-[#EEF3FA] bg-[#F8FBFF] p-3 text-sm">
+            {(chatTask.chat || []).length === 0 ? (
+              <p className="py-4 text-center text-slate-500">No messages yet</p>
+            ) : (
+              (chatTask.chat || []).map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl px-3 py-2 ${
+                    m.senderRole === "ADMIN"
+                      ? "ml-6 bg-[#2563EB] text-white shadow-sm shadow-blue-600/20"
+                      : "mr-6 border border-[#E4ECF7] bg-white text-slate-800"
+                  }`}
+                >
+                  <div className="text-[11px] opacity-70">
+                    {m.senderName}, {m.sentAt.slice(11, 16) || m.sentAt}
+                  </div>
+                  <div>{m.text}</div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }
