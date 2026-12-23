@@ -25,6 +25,8 @@ import {
   Sparkles,
   Award,
   MessageCircleWarning,
+  ChevronDown,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -63,7 +65,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Operations",
     items: [
-      { href: "/fees", label: "Student fees", icon: Wallet },
+      { href: "/fees", label: "Student Fees", icon: Wallet },
       { href: "/leave", label: "Leave", icon: ClipboardList },
       { href: "/attendance", label: "Attendance", icon: CalendarCheck },
       { href: "/courses", label: "Courses", icon: BookOpen },
@@ -81,7 +83,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Support",
     items: [
-      { href: "/inbox", label: "Chat inbox", icon: MessageSquare },
+      { href: "/inbox", label: "Chat Inbox", icon: MessageSquare },
       { href: "/feedback", label: "Feedback", icon: MessageCircleWarning },
       { href: "/system", label: "Settings", icon: Settings },
     ],
@@ -114,13 +116,15 @@ function NavLinks({
   };
 
   return (
-    <nav className="sidebar-scroll flex-1 space-y-4 pr-0.5">
+    <nav className="sidebar-scroll -mr-1 flex-1 space-y-5 pr-1">
       {navGroups.map((group, gi) => (
         <div key={group.label ?? `g-${gi}`} className="space-y-1">
           {group.label && !collapsed ? (
-            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
               {group.label}
             </p>
+          ) : collapsed && group.label ? (
+            <div className="mx-auto mb-2 h-px w-7 bg-slate-200/80" />
           ) : null}
           {group.items.map((item) => {
             const active = isNavItemActive(pathname, item.href);
@@ -134,24 +138,34 @@ function NavLinks({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "nav-link relative flex items-center rounded-lg py-2 text-[13px] font-semibold transition-colors",
+                  "nav-link group relative flex items-center rounded-xl py-2.5 text-[13px] font-semibold",
                   collapsed ? "justify-center px-2" : "gap-3 px-3",
                   active
-                    ? "bg-[#2563EB] text-white shadow-sm shadow-blue-600/25"
-                    : "bg-transparent text-slate-500 hover:bg-blue-50 hover:text-blue-700"
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-transparent text-slate-600 hover:bg-blue-50/80 hover:text-blue-700"
                 )}
               >
-                <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
+                <span
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+                    collapsed && "h-8 w-8",
+                    active
+                      ? "bg-white/15 text-white"
+                      : "text-slate-400 group-hover:bg-white group-hover:text-blue-600 group-hover:shadow-sm"
+                  )}
+                >
+                  <Icon className="h-[17px] w-[17px]" strokeWidth={2} />
+                </span>
                 {!collapsed ? (
                   <>
                     <span className="flex-1 truncate">{item.label}</span>
                     {count > 0 ? (
                       <span
                         className={cn(
-                          "badge-pulse rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none",
                           active
                             ? "bg-white text-blue-700"
-                            : "bg-blue-600 text-white"
+                            : "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
                         )}
                       >
                         {count > 99 ? "99+" : count}
@@ -159,7 +173,7 @@ function NavLinks({
                     ) : null}
                   </>
                 ) : count > 0 ? (
-                  <span className="badge-pulse absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
                 ) : null}
               </Link>
             );
@@ -209,26 +223,33 @@ function SidebarBody({
     <>
       <div
         className={cn(
-          "mb-6 flex items-center px-2",
-          collapsed ? "justify-center" : "gap-2.5"
+          "mb-5 flex items-center",
+          collapsed ? "justify-center px-0" : "gap-2.5 px-1"
         )}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/brand/fourvision_mark.png"
-          alt="4VISION TECHNOLOGIES LMS"
-          className="h-10 w-10 shrink-0 object-contain"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = "/brand/app_icon.png";
-          }}
-        />
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4ECF7] bg-white shadow-sm shadow-blue-600/10 transition hover:border-blue-200 hover:shadow-md"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/fourvision_mark.png"
+            alt="4VISION TECHNOLOGIES LMS"
+            className="h-7 w-7 object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = "/brand/app_icon.png";
+            }}
+          />
+        </Link>
         {!collapsed ? (
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold tracking-tight text-slate-900">
+            <p className="truncate text-[14px] font-bold leading-tight tracking-tight text-slate-900">
               4VISION TECHNOLOGIES
             </p>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              LMS Admin
+            <p className="mt-0.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-blue-600">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-blue-600" />
+              LMS Admin Panel
             </p>
           </div>
         ) : null}
@@ -240,12 +261,12 @@ function SidebarBody({
         onNavigate={onNavigate}
       />
 
-      <div className="mt-auto border-t border-slate-200 pt-3">
+      <div className="mt-4 border-t border-slate-100 pt-3">
         {onToggleCollapse ? (
           <button
             type="button"
             className={cn(
-              "flex w-full items-center rounded-lg py-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+              "flex w-full items-center rounded-xl border border-transparent py-2 text-xs font-semibold text-slate-500 transition-colors hover:border-[#E4ECF7] hover:bg-[#F4F8FE] hover:text-slate-800",
               collapsed ? "justify-center px-2" : "gap-2 px-3"
             )}
             onClick={onToggleCollapse}
@@ -256,7 +277,7 @@ function SidebarBody({
             ) : (
               <>
                 <PanelLeftClose className="h-4 w-4 shrink-0" strokeWidth={2} />
-                <span>Collapse</span>
+                <span>Collapse sidebar</span>
               </>
             )}
           </button>
@@ -275,10 +296,13 @@ export default function DashboardLayout({
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("Ayaz Aslam");
+  const [email, setEmail] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQ, setSearchQ] = useState("");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -331,17 +355,41 @@ export default function DashboardLayout({
     }
     const user = getAdminUser();
     setName(user?.name || user?.fullName || user?.email || "Ayaz Aslam");
+    setEmail(user?.email || "");
     setReady(true);
   }, [router]);
 
   useEffect(() => {
     setMobileOpen(false);
+    setProfileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    function onDoc(e: MouseEvent) {
+      if (!profileRef.current?.contains(e.target as Node)) setProfileOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setProfileOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [profileOpen]);
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-        Checking session…
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F4F7FC] text-sm text-slate-500">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/fourvision_mark.png"
+          alt="4VISION TECHNOLOGIES LMS"
+          className="h-12 w-12 animate-pulse object-contain"
+        />
+        <p className="font-medium text-slate-500">Loading admin workspace…</p>
       </div>
     );
   }
@@ -351,18 +399,27 @@ export default function DashboardLayout({
     router.replace("/login");
   };
 
+  const pageMeta = pageTitleForPath(pathname);
+  const initialsText = (
+    name
+      .split(" ")
+      .map((p) => p[0])
+      .join("")
+      .slice(0, 2) || "AA"
+  ).toUpperCase();
+
   return (
     <SnackbarProvider>
       <NotificationsProvider>
         <AdminActivityProvider>
           <RealtimeBridge />
           <SectionReadOnVisit />
-          <div className="dashboard-shell flex min-h-screen bg-[#F4F8FF]">
+          <div className="dashboard-shell flex min-h-screen">
             {/* Desktop sidebar */}
             <aside
               className={cn(
-                "fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-blue-100/80 bg-white px-3 py-4 transition-[width] duration-300 ease-out lg:flex",
-                sidebarCollapsed ? "w-[72px]" : "w-[250px]"
+                "fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-[#E4ECF7] bg-white px-3 py-4 shadow-[4px_0_24px_-18px_rgba(15,23,42,0.25)] transition-[width] duration-300 ease-out lg:flex",
+                sidebarCollapsed ? "w-[76px]" : "w-[256px]"
               )}
             >
               <SidebarBody
@@ -377,16 +434,17 @@ export default function DashboardLayout({
               <div className="fixed inset-0 z-40 lg:hidden">
                 <button
                   type="button"
-                  className="absolute inset-0 bg-slate-900/40"
+                  className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] animate-fade-in"
                   aria-label="Close menu"
                   onClick={() => setMobileOpen(false)}
                 />
-                <aside className="absolute inset-y-0 left-0 flex w-[min(280px,86vw)] flex-col border-r border-blue-100/80 bg-white px-3 py-4">
-                  <div className="mb-2 flex justify-end px-1">
+                <aside className="absolute inset-y-0 left-0 flex w-[min(290px,86vw)] flex-col rounded-r-2xl border-r border-[#E4ECF7] bg-white px-3 py-4 shadow-pop animate-drawer-in">
+                  <div className="mb-1 flex justify-end px-1">
                     <button
                       type="button"
-                      className="rounded-lg p-2 text-slate-500 hover:bg-slate-50"
+                      className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
                       onClick={() => setMobileOpen(false)}
+                      aria-label="Close menu"
                     >
                       <X className="h-5 w-5" />
                     </button>
@@ -401,30 +459,32 @@ export default function DashboardLayout({
 
             <div
               className={cn(
-                "flex min-h-screen min-w-0 flex-1 flex-col transition-[margin] duration-200",
-                sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-[250px]"
+                "flex min-h-screen min-w-0 flex-1 flex-col transition-[margin] duration-300 ease-out",
+                sidebarCollapsed ? "lg:ml-[76px]" : "lg:ml-[256px]"
               )}
             >
-              <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-3 animate-fade-in sm:h-16 sm:gap-4 sm:px-5 md:px-6">
+              <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-[#E4ECF7] bg-white/95 px-3 backdrop-blur-md animate-fade-in sm:gap-4 sm:px-5 md:px-6">
                 <button
                   type="button"
-                  className="rounded-lg border border-slate-200 p-2 text-slate-700 lg:hidden"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4ECF7] bg-white text-slate-700 shadow-sm shadow-slate-900/[0.03] transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700 lg:hidden"
                   aria-label="Open menu"
                   onClick={() => setMobileOpen(true)}
                 >
                   <Menu className="h-5 w-5" strokeWidth={2} />
                 </button>
+
                 <div className="hidden min-w-0 lg:block">
-                  <p className="truncate text-sm font-bold text-slate-900">
-                    {pageTitleForPath(pathname).title}
+                  <p className="truncate text-[15px] font-bold leading-tight text-slate-900">
+                    {pageMeta.title}
                   </p>
                   <p className="truncate text-[11px] font-medium text-slate-400">
-                    Admin Overview
+                    {pageMeta.description ?? "Admin Overview"}
                   </p>
                 </div>
-                <div className="relative min-w-0 flex-1 lg:max-w-md lg:flex-none lg:ml-auto">
+
+                <div className="relative min-w-0 flex-1 lg:ml-auto lg:max-w-sm lg:flex-none">
                   <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400"
                     strokeWidth={2}
                   />
                   <Input
@@ -439,13 +499,14 @@ export default function DashboardLayout({
                         runHeaderSearch(searchQ);
                       }
                     }}
-                    placeholder="Search records..."
-                    className="h-10 w-full rounded-lg border-slate-200 bg-slate-50 pl-9 pr-9"
+                    placeholder="Search users or students…"
+                    aria-label="Search users or students"
+                    className="h-10 w-full rounded-xl border-transparent bg-[#F4F8FE] pl-9 pr-9 shadow-none hover:border-blue-200 focus-visible:bg-white"
                   />
                   {searchQ.trim() ? (
                     <button
                       type="button"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-white hover:text-slate-600"
                       aria-label="Clear search"
                       onClick={() => setSearchQ("")}
                     >
@@ -453,34 +514,94 @@ export default function DashboardLayout({
                     </button>
                   ) : null}
                 </div>
+
                 <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                   <NotificationsBell />
-                  <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[10px] font-bold text-blue-700 ring-1 ring-blue-100">
-                      {(name.split(" ").map((p) => p[0]).join("").slice(0, 2) ||
-                        "AA"
-                      ).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 leading-tight">
-                      <p className="truncate text-xs font-semibold text-slate-900">
-                        {name.split(" ")[0] || "Admin"}
-                      </p>
-                      <p className="truncate text-[10px] font-medium text-slate-400">
-                        Super Admin
-                      </p>
-                      <button
-                        type="button"
-                        onClick={logout}
-                        className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 hover:text-rose-700"
+
+                  <div
+                    className="hidden h-8 w-px bg-slate-200/80 sm:block"
+                    aria-hidden
+                  />
+
+                  <div className="relative" ref={profileRef}>
+                    <button
+                      type="button"
+                      onClick={() => setProfileOpen((v) => !v)}
+                      aria-expanded={profileOpen}
+                      aria-haspopup="menu"
+                      className={cn(
+                        "flex items-center gap-2 rounded-xl border border-transparent px-1.5 py-1.5 transition-all duration-200 hover:border-[#E4ECF7] hover:bg-[#F4F8FE] sm:pr-2.5",
+                        profileOpen && "border-[#E4ECF7] bg-[#F4F8FE]"
+                      )}
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-500 text-[11px] font-bold text-white shadow-sm shadow-blue-600/30 ring-2 ring-white">
+                        {initialsText}
+                      </span>
+                      <span className="hidden min-w-0 text-left leading-tight sm:block">
+                        <span className="block max-w-[130px] truncate text-[13px] font-semibold text-slate-900">
+                          {name.split(" ")[0] || "Admin"}
+                        </span>
+                        <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          Super Admin
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "hidden h-3.5 w-3.5 text-slate-400 transition-transform duration-200 sm:block",
+                          profileOpen && "rotate-180"
+                        )}
+                      />
+                    </button>
+
+                    {profileOpen ? (
+                      <div
+                        role="menu"
+                        className="absolute right-0 z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-2xl border border-[#E4ECF7] bg-white shadow-pop animate-pop"
                       >
-                        <LogOut className="h-3 w-3" strokeWidth={2.5} />
-                        Logout
-                      </button>
-                    </div>
+                        <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-500 text-xs font-bold text-white shadow-sm shadow-blue-600/30">
+                            {initialsText}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-bold text-slate-900">
+                              {name}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">
+                              {email || "Super Admin"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="p-1.5">
+                          <div className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-blue-700">
+                            <ShieldCheck className="h-4 w-4" />
+                            Super Admin access
+                          </div>
+                          <Link
+                            href="/system"
+                            role="menuitem"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-700"
+                          >
+                            <Settings className="h-4 w-4 text-slate-400" />
+                            Settings
+                          </Link>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={logout}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-rose-600 transition hover:bg-rose-50"
+                          >
+                            <LogOut className="h-4 w-4" />
+                            Logout
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </header>
-              <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4 md:p-6">
+
+              <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-5 md:p-6">
                 <PageEnter key={pathname}>{children}</PageEnter>
               </main>
             </div>

@@ -25,13 +25,13 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           {Icon ? (
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/30">
-              <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-sm shadow-blue-600/30 ring-1 ring-inset ring-white/20">
+              <Icon className="h-[19px] w-[19px]" strokeWidth={2} />
             </span>
           ) : null}
-          <h1 className="truncate text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+          <h1 className="truncate text-2xl font-bold tracking-tight text-slate-900 sm:text-[26px]">
             {title}
           </h1>
         </div>
@@ -55,9 +55,9 @@ export function PageMetaPill({
   value: string | number;
 }) {
   return (
-    <div className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-600">
-      <span className="font-medium text-slate-500">{label}:</span>{" "}
-      <span className="font-semibold text-slate-900">{value}</span>
+    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E4ECF7] bg-white px-3.5 py-1.5 text-[13px] shadow-sm shadow-slate-900/[0.03]">
+      <span className="font-medium text-slate-500">{label}</span>
+      <span className="num font-bold text-slate-900">{value}</span>
     </div>
   );
 }

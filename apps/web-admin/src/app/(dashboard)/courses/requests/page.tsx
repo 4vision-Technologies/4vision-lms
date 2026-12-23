@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSnackbar } from "@/components/ui/snackbar";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type EnrollmentRequestRow = {
@@ -93,13 +95,14 @@ export default function EnrollmentRequestsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="glass-card p-5">
-        <h2 className="text-lg font-semibold">Enrollment requests</h2>
-        <p className="text-sm text-slate-500">
-          Students ask to join courses. Approve or reject pending requests.
-        </p>
-        {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
-      </div>
+      <PageHeader
+        className="mb-0"
+        title="Enrollment Requests"
+        description="Students ask to join courses. Approve or reject pending requests."
+        icon={ClipboardList}
+        meta={<PageMetaPill label="Requests" value={rows.length} />}
+      />
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (

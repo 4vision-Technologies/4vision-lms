@@ -4,15 +4,15 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 213 45% 97%;
+    --foreground: 221 39% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 217 91% 53%;
+    --card-foreground: 221 39% 11%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 20% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 220 14% 96%;
+    --secondary: 214 32% 95%;
+    --secondary-foreground: 221 39% 11%;
+    --muted: 214 32% 95%;
     --muted-foreground: 215 16% 47%;
     --accent: 214 95% 93%;
     --accent-foreground: 221 83% 40%;
@@ -20,8 +20,8 @@
     --destructive-foreground: 0 0% 100%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 217 91% 53%;
-    --radius: 1rem;
+    --ring: 221 83% 53%;
+    --radius: 0.875rem;
   }
 
   * {
@@ -30,10 +30,22 @@
 
   html {
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    @apply bg-[#F8FAFC] text-[#0F172A] antialiased;
+    @apply bg-[#F4F7FC] text-[#0B1B33] antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgba(37, 99, 235, 0.16);
+    color: #0b1b33;
+  }
+
+  *:focus-visible {
+    outline: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -47,8 +59,15 @@
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* App shell background — clean white / blue-gray with a subtle glow   */
+/* ------------------------------------------------------------------ */
 .dashboard-shell {
-  background: #F4F8FF;
+  background-color: #f4f7fc;
+  background-image:
+    radial-gradient(900px 420px at 100% -8%, rgba(59, 130, 246, 0.08), transparent 62%),
+    radial-gradient(720px 380px at 0% -12%, rgba(37, 99, 235, 0.05), transparent 58%);
+  background-attachment: fixed;
 }
 
 /* Tables scroll on small screens instead of breaking the shell */
@@ -63,33 +82,115 @@
 .dashboard-shell .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.dashboard-shell .table-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.dashboard-shell .table-scroll::-webkit-scrollbar-thumb {
+  background: #d5dfec;
+  border-radius: 999px;
+}
+.dashboard-shell .table-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-/* Luxury containers — crisp white + soft blue edge (no gray wash / no blur) */
+/* ------------------------------------------------------------------ */
+/* Cards — crisp white, hairline blue-gray edge, soft layered shadow   */
+/* ------------------------------------------------------------------ */
 .glass-card {
-  @apply rounded-2xl border border-blue-100/90 bg-white;
-  box-shadow: 0 8px 28px -18px rgba(37, 99, 235, 0.35);
+  @apply rounded-2xl border border-[#E4ECF7] bg-white;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 26px -20px rgba(37, 99, 235, 0.28);
   filter: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  transition:
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Table header weight like product admin UIs */
+.glass-card-interactive:hover {
+  border-color: #bcd3f8;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 16px 34px -22px rgba(37, 99, 235, 0.4);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-card-interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Tables — product-grade headers, soft separators, gentle row hover   */
+/* ------------------------------------------------------------------ */
+.dashboard-shell table thead {
+  background: #f7faff;
+  border-bottom: 1px solid #e3ecf9;
+}
 .dashboard-shell table thead th {
-  @apply text-[11px] font-bold uppercase tracking-wide text-slate-500;
+  @apply text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500;
+  white-space: nowrap;
 }
-
-/* Softer table separators */
-.dashboard-shell table tbody tr,
+.dashboard-shell table tbody tr {
+  transition: background-color 160ms ease;
+}
+.dashboard-shell table tbody tr:hover {
+  background-color: rgba(239, 246, 255, 0.55);
+}
 .dashboard-shell table tbody td,
 .dashboard-shell table tbody th {
-  border-color: rgb(239 246 255) !important;
-}
-.dashboard-shell table thead {
-  border-bottom: 1px solid rgb(219 234 254);
+  border-color: #eef3fa !important;
 }
 
-/* Soft shimmer for loading rows */
+/* ------------------------------------------------------------------ */
+/* Forms — clean focus rings in royal blue                             */
+/* ------------------------------------------------------------------ */
+.dashboard-shell select,
+.dashboard-shell textarea {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+.dashboard-shell select:focus,
+.dashboard-shell textarea:focus {
+  outline: none;
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Elegant thin scrollbars (dashboard content)                         */
+/* ------------------------------------------------------------------ */
+.dashboard-shell ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.dashboard-shell ::-webkit-scrollbar-thumb {
+  background: #d8e2ef;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+.dashboard-shell ::-webkit-scrollbar-thumb:hover {
+  background: #b9c9dd;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.dashboard-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading skeletons                                                   */
+/* ------------------------------------------------------------------ */
 @keyframes lux-shimmer {
   0% {
     background-position: 200% 0;
@@ -100,19 +201,23 @@
 }
 .lux-skeleton {
   background: linear-gradient(
-    90deg,
-    #eff6ff 0%,
-    #dbeafe 45%,
-    #eff6ff 90%
+    100deg,
+    #eef4fb 0%,
+    #e2ecf9 42%,
+    #f4f8fe 62%,
+    #eef4fb 100%
   );
-  background-size: 200% 100%;
-  animation: lux-shimmer 1.25s ease-in-out infinite;
+  background-size: 220% 100%;
+  animation: lux-shimmer 1.4s ease-in-out infinite;
 }
 
+/* ------------------------------------------------------------------ */
+/* Motion — subtle, fast, never distracting                            */
+/* ------------------------------------------------------------------ */
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -132,7 +237,7 @@
 @keyframes scale-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   to {
     opacity: 1;
@@ -140,16 +245,46 @@
   }
 }
 
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .animate-fade-up {
-  animation: fade-up 0.45s ease both;
+  animation: fade-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-fade-in {
-  animation: fade-in 0.35s ease both;
+  animation: fade-in 0.3s ease both;
 }
 
 .animate-scale-in {
-  animation: scale-in 0.35s ease both;
+  animation: scale-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pop {
+  animation: pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-in {
+  animation: drawer-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .stagger-1 { animation-delay: 40ms; }
@@ -159,10 +294,14 @@
 .stagger-5 { animation-delay: 200ms; }
 .stagger-6 { animation-delay: 240ms; }
 
+/* ------------------------------------------------------------------ */
+/* Sidebar navigation                                                  */
+/* ------------------------------------------------------------------ */
 .nav-link {
   transition:
     background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
     color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -170,18 +309,25 @@
   transform: translateX(2px);
 }
 
+.nav-link[aria-current="page"] {
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  box-shadow:
+    0 1px 2px rgba(37, 99, 235, 0.25),
+    0 10px 20px -12px rgba(37, 99, 235, 0.65);
+}
+
 .page-enter {
-  animation: page-hero 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: page-hero 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes page-hero {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.985);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -196,39 +342,63 @@
 }
 
 .badge-pulse {
-  animation: soft-pulse 1.6s ease-in-out infinite;
+  animation: soft-pulse 1.8s ease-in-out infinite;
 }
 
-/* Hide scrollbar but keep scroll (sidebar + drawers) */
+/* Sidebar independent scrolling — thin, unobtrusive scrollbar */
 .sidebar-scroll {
   overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.sidebar-scroll:hover {
+  scrollbar-color: #d7e2f0 transparent;
 }
 .sidebar-scroll::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: #d7e2f0;
 }
 
-.dashboard-shell aside {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.dashboard-shell aside::-webkit-scrollbar {
-  width: 0 !important;
-  display: none !important;
-}
-
-.glass-card {
-  transition: border-color 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+/* ------------------------------------------------------------------ */
+/* Small utilities                                                     */
+/* ------------------------------------------------------------------ */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .glass-card-interactive:hover {
-    transform: translateY(-2px);
-    border-color: rgb(191 219 254);
-  }
+.text-balance {
+  text-wrap: balance;
+}
+
+.pill-tab {
+  @apply inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-all duration-200;
+}
+.pill-tab-idle {
+  @apply border-[#E4ECF7] bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700;
+}
+.pill-tab-active {
+  @apply border-transparent bg-gradient-to-b from-blue-600 to-blue-700 text-white shadow-sm shadow-blue-600/25;
+}
+
+/* Recharts polish */
+.recharts-cartesian-axis-tick-value {
+  fill: #7c8ca4;
+  font-size: 11px;
+  font-weight: 600;
+}
+.recharts-default-tooltip {
+  border-radius: 12px !important;
 }
 
 @media (max-width: 1023px) {

@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { useAdminActivity } from "@/components/ui/admin-activity-provider";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type LeaveRow = {
@@ -154,6 +156,13 @@ function LeavePageInner() {
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        className="mb-0"
+        title="Leave"
+        description="Review and approve student leave requests."
+        icon={CalendarDays}
+        meta={<PageMetaPill label="Pending" value={stats?.pending ?? 0} />}
+      />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "Total requests", value: stats?.total ?? "—" },

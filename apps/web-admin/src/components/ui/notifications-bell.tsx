@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnackbar } from "@/components/ui/snackbar";
 import {
@@ -25,6 +25,20 @@ const TYPE_LABEL: Record<string, string> = {
   general: "Support",
 };
 
+function timeAgo(iso: string) {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return "";
+  const diff = Math.max(0, Date.now() - then);
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return `${day}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -37,8 +51,15 @@ export function NotificationsBell() {
     function onDoc(e: MouseEvent) {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   function onMarkAll() {
@@ -57,34 +78,48 @@ export function NotificationsBell() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-full border border-slate-200 bg-white p-2.5 transition hover:bg-slate-50"
+        className={cn(
+          "relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4ECF7] bg-white text-slate-600 shadow-sm shadow-slate-900/[0.03] transition-all duration-200 hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700",
+          open && "border-blue-200 bg-blue-50/70 text-blue-700"
+        )}
         aria-expanded={open}
-        aria-label="Notifications"
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
       >
-        <Bell className="h-4 w-4 text-slate-700" />
+        <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
         {unread > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-            {unread}
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+            {unread > 99 ? "99+" : unread}
           </span>
         ) : null}
       </button>
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <p className="text-sm font-semibold">Notifications</p>
-            <button
-              type="button"
-              onClick={onMarkAll}
-              className="text-xs font-medium text-blue-600"
-            >
-              Mark all read
-            </button>
+        <div className="absolute right-0 z-50 mt-2 w-[min(380px,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-2xl border border-[#E4ECF7] bg-white shadow-pop animate-pop">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-bold text-slate-900">Notifications</p>
+              {unread > 0 ? (
+                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 ring-1 ring-inset ring-blue-100">
+                  {unread} new
+                </span>
+              ) : null}
+            </div>
+            {unread > 0 || notes.length > 0 ? (
+              <button
+                type="button"
+                onClick={onMarkAll}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-blue-600 transition hover:bg-blue-50"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Mark all read
+              </button>
+            ) : null}
           </div>
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-[360px] overflow-y-auto">
             {notes.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-400">
-                No notifications
-              </p>
+              <div className="px-4 py-10 text-center">
+                <p className="text-sm font-medium text-slate-600">You&apos;re all caught up</p>
+                <p className="mt-1 text-xs text-slate-400">New alerts will appear here.</p>
+              </div>
             ) : (
               notes.map((n) => (
                 <button
@@ -92,22 +127,29 @@ export function NotificationsBell() {
                   type="button"
                   onClick={() => openNote(n)}
                   className={cn(
-                    "block w-full border-b border-slate-50 px-4 py-3 text-left transition hover:bg-blue-50",
-                    !n.read && "bg-slate-50"
+                    "flex w-full items-start gap-3 border-b border-slate-50 px-4 py-3 text-left transition hover:bg-blue-50/50",
+                    !n.read && "bg-blue-50/30"
                   )}
                 >
-                  <p className="text-sm font-semibold text-slate-900">
-                    {n.title}
-                  </p>
-                  {n.body ? (
-                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                      {n.body}
-                    </p>
-                  ) : null}
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    {TYPE_LABEL[n.type] ?? n.type},{" "}
-                    {new Date(n.createdAt).toLocaleString()}
-                  </p>
+                  <span
+                    className={cn(
+                      "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                      n.read ? "bg-slate-200" : "bg-blue-600"
+                    )}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold text-slate-900">
+                      {n.title}
+                    </span>
+                    {n.body ? (
+                      <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-slate-500">
+                        {n.body}
+                      </span>
+                    ) : null}
+                    <span className="mt-1.5 block text-[11px] font-medium text-slate-400">
+                      {TYPE_LABEL[n.type] ?? n.type} · {timeAgo(n.createdAt)}
+                    </span>
+                  </span>
                 </button>
               ))
             )}

@@ -13,6 +13,8 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { useAdminActivity } from "@/components/ui/admin-activity-provider";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { Wallet } from "lucide-react";
 
 type CourseTab = {
   id: string;
@@ -249,27 +251,35 @@ function FeesPageInner() {
 
   return (
     <div className="space-y-6">
-      <div className="glass-card flex flex-wrap items-start justify-between gap-3 p-5">
-        <div>
-          <h2 className="text-lg font-semibold">Student fees</h2>
-          <p className="text-sm text-slate-500">
-            Balances and payment approvals, no horizontal scroll
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {pendingCount > 0 ? (
-            <Badge variant="warning">{pendingCount} awaiting review</Badge>
-          ) : null}
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={loading}
-            onClick={() => void refresh()}
-          >
-            {loading ? "Refreshing…" : "Refresh"}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title="Student Fees"
+        description="Balances and payment approvals, all in one place."
+        icon={Wallet}
+        meta={
+          <>
+            <PageMetaPill label="Records" value={rows.length} />
+            {pendingCount > 0 ? (
+              <PageMetaPill label="Awaiting review" value={pendingCount} />
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            {pendingCount > 0 ? (
+              <Badge variant="warning">{pendingCount} pending</Badge>
+            ) : null}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={loading}
+              onClick={() => void refresh()}
+            >
+              {loading ? "Refreshing…" : "Refresh"}
+            </Button>
+          </>
+        }
+      />
 
       {error ? (
         <div className="glass-card border border-rose-100 bg-rose-50/50 p-4 text-sm text-rose-700">

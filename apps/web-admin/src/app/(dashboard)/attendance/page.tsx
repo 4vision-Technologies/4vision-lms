@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Download, FileText, Printer } from "lucide-react";
+import { CalendarCheck, Download, FileText, Printer } from "lucide-react";
 import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 
 type CourseTab = {
@@ -233,23 +234,15 @@ function AttendancePageInner() {
 
   return (
     <div className="space-y-6 print:space-y-3">
-      <div className="glass-card flex flex-wrap items-start justify-between gap-3 p-5 print:border print:shadow-none">
-        <div>
-          <h2 className="text-lg font-semibold">Attendance</h2>
-          <p className="text-sm text-slate-500">
-            App check-in / out · saved in database · live refresh every 15s
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Data lives in Postgres (server <code className="rounded bg-slate-100 px-1">DATABASE_URL</code>
-            ). Office pin / shifts:{" "}
-            <Link href="/system" className="font-medium text-blue-600 hover:underline">
-              Settings
-            </Link>
-            .
-          </p>
-          {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+      <h1 className="hidden text-xl font-bold print:block">Attendance</h1>
+      <PageHeader
+        className="mb-0 print:hidden"
+        title="Attendance"
+        description="App check-in / out · saved in database · live refresh every 15s"
+        icon={CalendarCheck}
+        meta={<PageMetaPill label="Rows" value={rows.length} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
             {(
               [
@@ -320,8 +313,19 @@ function AttendancePageInner() {
           <Badge variant={live ? "success" : "secondary"}>
             {live ? "Live" : "Connecting"}
           </Badge>
-        </div>
-      </div>
+          </div>
+        }
+      />
+
+      <p className="text-xs text-slate-400 print:hidden">
+        Data lives in Postgres (server <code className="rounded bg-slate-100 px-1">DATABASE_URL</code>
+        ). Office pin / shifts:{" "}
+        <Link href="/system" className="font-medium text-blue-600 hover:underline">
+          Settings
+        </Link>
+        .
+      </p>
+      {error ? <p className="text-sm text-red-600 print:hidden">{error}</p> : null}
 
       <div className="flex flex-wrap gap-2 print:hidden">
         {tabs.map((t) => {

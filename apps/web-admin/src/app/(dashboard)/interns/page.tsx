@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FolderKanban } from "lucide-react";
 import { api } from "@/lib/api";
 import { readListCache, writeListCache } from "@/lib/list-cache";
 import {
@@ -14,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { PaginationBar } from "@/components/ui/data-table";
 
 const CACHE_KEY = "lms_cache_interns_v1";
 
@@ -121,9 +124,9 @@ function mapIntern(u: Record<string, unknown>): InternRow {
 }
 
 function internshipRange(start?: string | null, end?: string | null) {
-  if (!start && !end) return "-";
+  if (!start && !end) return "Not scheduled";
   if (start && end) return `${start} → ${end}`;
-  return start || end || "-";
+  return start || end || "Not scheduled";
 }
 
 export default function InternsPage() {
@@ -135,6 +138,25 @@ export default function InternsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [projectForm, setProjectForm] = useState(emptyProjectForm);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+
+  const PAGE_SIZE = 8;
+  const filteredInterns = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return interns;
+    return interns.filter((i) =>
+      [i.name, i.email, i.department, i.track, i.batch, i.batchName, i.phone]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [interns, query]);
+  const pageCount = Math.max(1, Math.ceil(filteredInterns.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const visibleInterns = filteredInterns.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   const internIds = useMemo(() => new Set(interns.map((i) => i.id)), [interns]);
 
@@ -265,23 +287,28 @@ export default function InternsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="glass-card flex flex-wrap items-start justify-between gap-3 p-5">
-        <div>
-          <h2 className="text-lg font-semibold">Interns</h2>
-          <p className="text-sm text-slate-500">
-            Roster, internship window, projects and intern-facing tasks
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={loading}
-          onClick={() => refresh().catch((e) => show(String(e)))}
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </Button>
-      </div>
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader
+        title="Interns"
+        description="Roster, internship window, projects and intern-facing tasks"
+        icon={FolderKanban}
+        meta={
+          <PageMetaPill
+            label="Total"
+            value={loading && interns.length === 0 ? "…" : interns.length}
+          />
+        }
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={loading}
+            onClick={() => refresh().catch((e) => show(String(e)))}
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </Button>
+        }
+      />
 
       {error ? (
         <div className="glass-card border border-rose-100 bg-rose-50/50 p-4 text-sm text-rose-700">
@@ -290,8 +317,23 @@ export default function InternsPage() {
       ) : null}
 
       <div className="glass-card table-scroll overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h3 className="font-semibold">Intern roster</h3>
+        <div className="flex flex-col gap-3 border-b border-[#EEF3FA] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">Intern roster</h3>
+            <p className="text-xs text-slate-500">
+              {filteredInterns.length} intern{filteredInterns.length === 1 ? "" : "s"}
+              {query ? ` matching “${query}”` : ""}
+            </p>
+          </div>
+          <Input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search interns by name, email, track…"
+            className="w-full sm:max-w-xs"
+          />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -309,19 +351,19 @@ export default function InternsPage() {
               </tr>
             </thead>
             <tbody>
-              {interns.length === 0 && !loading ? (
+              {visibleInterns.length === 0 && !loading ? (
                 <tr>
                   <td colSpan={9} className="px-5 py-10 text-center text-slate-500">
-                    No interns yet
+                    {query ? "No interns match this search" : "No interns yet"}
                   </td>
                 </tr>
               ) : null}
-              {interns.map((i) => {
+              {visibleInterns.map((i) => {
                 const { count, avg } = projectSummaryFor(i.id);
                 const batch =
-                  [i.batch, i.batchName].filter(Boolean).join(", ") || "-";
+                  [i.batch, i.batchName].filter(Boolean).join(", ") || "Not set";
                 return (
-                  <tr key={i.id} className="border-t border-slate-100">
+                  <tr key={i.id} className="border-t border-[#EEF3FA]">
                     <td className="px-5 py-3.5">
                       <Link
                         href={`/users/${i.id}`}
@@ -339,10 +381,10 @@ export default function InternsPage() {
                     </td>
                     <td className="px-5 py-3.5">
                       <p className="text-xs">{i.email}</p>
-                      <p className="text-xs text-slate-500">{i.phone || "-"}</p>
+                      <p className="text-xs text-slate-500">{i.phone || "No phone"}</p>
                     </td>
-                    <td className="px-5 py-3.5">{i.department || "-"}</td>
-                    <td className="px-5 py-3.5">{i.track || "-"}</td>
+                    <td className="px-5 py-3.5">{i.department || "Not assigned"}</td>
+                    <td className="px-5 py-3.5">{i.track || "Not assigned"}</td>
                     <td className="px-5 py-3.5">{batch}</td>
                     <td className="px-5 py-3.5 text-xs">
                       {internshipRange(i.internshipStart, i.internshipEnd)}
@@ -354,7 +396,7 @@ export default function InternsPage() {
                           {count}, avg {avg}%
                         </span>
                       ) : (
-                        "-"
+                        <span className="text-xs text-slate-400">No projects</span>
                       )}
                     </td>
                     <td className="px-5 py-3.5">
@@ -370,6 +412,13 @@ export default function InternsPage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          pageCount={pageCount}
+          total={filteredInterns.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
       <div className="glass-card space-y-4 p-5">
@@ -471,7 +520,7 @@ export default function InternsPage() {
               {p.techStack ? `, ${p.techStack}` : ""}
             </p>
             <p className="mt-3 text-sm">
-              {p.progressPercent}%, due {p.deadline || "-"}
+              {p.progressPercent}%, due {p.deadline || "Not set"}
             </p>
           </div>
         ))}

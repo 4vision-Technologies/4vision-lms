@@ -1,11 +1,19 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ClipboardList, Plus, Search, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import {
+  FilterPills,
+  PaginationBar,
+  TableEmptyRow,
+} from "@/components/ui/data-table";
+import { useSnackbar } from "@/components/ui/snackbar";
 import { api } from "@/lib/api";
 
 type Course = { id: string; title: string };
@@ -31,7 +39,12 @@ const emptyQ = (): QuestionDraft => ({
   correctIndex: 0,
 });
 
+const PAGE_SIZE = 8;
+const selectClass =
+  "h-10 w-full rounded-xl border border-[#DCE6F5] bg-white px-3.5 text-sm text-slate-800 shadow-sm shadow-slate-900/[0.02] transition-colors hover:border-blue-200 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10";
+
 export default function QuizzesPage() {
+  const { show } = useSnackbar();
   const [rows, setRows] = useState<QuizRow[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +56,11 @@ export default function QuizzesPage() {
   const [maxAttempts, setMaxAttempts] = useState(3);
   const [publish, setPublish] = useState(true);
   const [questions, setQuestions] = useState<QuestionDraft[]>([emptyQ()]);
+
+  const [query, setQuery] = useState("");
+  const [statusTab, setStatusTab] = useState<"all" | "published" | "draft">("all");
+  const [sort, setSort] = useState<"newest" | "title" | "attempts">("newest");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     try {
@@ -59,9 +77,11 @@ export default function QuizzesPage() {
       setCourseId((prev) => prev || courseRows[0]?.id || "");
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load");
+      const msg = e instanceof Error ? e.message : "Failed to load";
+      setError(msg);
+      show(msg, "error");
     }
-  }, []);
+  }, [show]);
 
   useEffect(() => {
     load().catch(() => {});
@@ -94,53 +114,112 @@ export default function QuizzesPage() {
           }),
         }),
       });
+      show("Quiz created");
       setTitle("");
       setQuestions([emptyQ()]);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Create failed");
+      const msg = err instanceof Error ? err.message : "Create failed";
+      setError(msg);
+      show(msg, "error");
     } finally {
       setBusy(false);
     }
   }
 
   async function setStatus(id: string, status: string) {
-    await api(`/quizzes/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    });
-    await load();
+    try {
+      await api(`/quizzes/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      show(status === "PUBLISHED" ? "Quiz published" : "Quiz moved to draft");
+      await load();
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Update failed", "error");
+    }
   }
 
   async function remove(id: string) {
     if (!confirm("Delete this quiz?")) return;
-    await api(`/quizzes/${id}`, { method: "DELETE" });
-    await load();
+    try {
+      await api(`/quizzes/${id}`, { method: "DELETE" });
+      show("Quiz deleted");
+      await load();
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Delete failed", "error");
+    }
   }
 
-  return (
-    <div className="page-enter space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Quizzes</h2>
-          <p className="text-sm text-slate-500">
-            MCQ exams graded on the server. Passing can issue a certificate.
-          </p>
-        </div>
-        <Link href="/certificates" className="text-sm font-medium text-blue-600 hover:underline">
-          Certificates
-        </Link>
-      </div>
+  const publishedCount = rows.filter((r) => r.status === "PUBLISHED").length;
+  const draftCount = rows.length - publishedCount;
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = rows.filter((r) => {
+      if (statusTab === "published" && r.status !== "PUBLISHED") return false;
+      if (statusTab === "draft" && r.status === "PUBLISHED") return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.course.title.toLowerCase().includes(q)
+      );
+    });
+    const sorted = [...list];
+    if (sort === "title") sorted.sort((a, b) => a.title.localeCompare(b.title));
+    else if (sort === "attempts")
+      sorted.sort((a, b) => b._count.attempts - a._count.attempts);
+    return sorted;
+  }, [rows, query, statusTab, sort]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, statusTab, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const visible = filtered.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
+  return (
+    <div className="page-enter space-y-5">
+      <PageHeader
+        title="Quizzes"
+        description="MCQ exams graded on the server. Passing a quiz can issue a certificate automatically."
+        icon={ClipboardList}
+        meta={
+          <>
+            <PageMetaPill label="Total" value={rows.length} />
+            <PageMetaPill label="Published" value={publishedCount} />
+          </>
+        }
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/certificates">Certificates</Link>
+          </Button>
+        }
+      />
+
+      {error ? (
+        <div className="glass-card border-rose-100 bg-rose-50/60 p-4 text-sm font-medium text-rose-700">
+          {error}
+        </div>
+      ) : null}
 
       <form onSubmit={onCreate} className="glass-card space-y-4 p-5">
-        <h3 className="font-semibold">New quiz</h3>
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+            <Plus className="h-4 w-4" />
+          </span>
+          <h3 className="text-[15px] font-bold text-slate-900">New quiz</h3>
+        </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Course</Label>
             <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+              className={selectClass}
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
               required
@@ -178,9 +257,10 @@ export default function QuizzesPage() {
           </div>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-slate-600">
+        <label className="flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[#E4ECF7] bg-[#F8FBFF] px-3 py-2 text-sm text-slate-600">
           <input
             type="checkbox"
+            className="h-4 w-4 rounded accent-blue-600"
             checked={publish}
             onChange={(e) => setPublish(e.target.checked)}
           />
@@ -189,13 +269,18 @@ export default function QuizzesPage() {
 
         <div className="space-y-3">
           {questions.map((q, qi) => (
-            <div key={qi} className="rounded-2xl border border-slate-100 p-4">
+            <div
+              key={qi}
+              className="rounded-2xl border border-[#E4ECF7] bg-[#FBFDFF] p-4"
+            >
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold">Question {qi + 1}</p>
+                <p className="text-sm font-bold text-slate-800">
+                  Question {qi + 1}
+                </p>
                 {questions.length > 1 ? (
                   <button
                     type="button"
-                    className="text-xs text-red-600"
+                    className="text-xs font-semibold text-rose-600 hover:underline"
                     onClick={() =>
                       setQuestions((prev) => prev.filter((_, i) => i !== qi))
                     }
@@ -223,6 +308,7 @@ export default function QuizzesPage() {
                     <input
                       type="radio"
                       name={`correct-${qi}`}
+                      className="h-4 w-4 accent-blue-600"
                       checked={q.correctIndex === oi}
                       onChange={() =>
                         setQuestions((prev) =>
@@ -261,6 +347,7 @@ export default function QuizzesPage() {
             variant="outline"
             onClick={() => setQuestions((prev) => [...prev, emptyQ()])}
           >
+            <Plus className="h-4 w-4" />
             Add question
           </Button>
         </div>
@@ -271,70 +358,150 @@ export default function QuizzesPage() {
       </form>
 
       <div className="glass-card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-[#EEF3FA] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search quiz or course…"
+              className="pl-9 pr-9"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterPills
+              options={[
+                { id: "all", label: "All", count: rows.length },
+                { id: "published", label: "Published", count: publishedCount },
+                { id: "draft", label: "Draft", count: draftCount },
+              ]}
+              value={statusTab}
+              onChange={(v) => setStatusTab(v as "all" | "published" | "draft")}
+            />
+            <select
+              value={sort}
+              onChange={(e) =>
+                setSort(e.target.value as "newest" | "title" | "attempts")
+              }
+              aria-label="Sort quizzes"
+              className="h-9 rounded-xl border border-[#DCE6F5] bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+            >
+              <option value="newest">Default order</option>
+              <option value="attempts">Most attempts</option>
+              <option value="title">Title A–Z</option>
+            </select>
+          </div>
+        </div>
+
         <div className="table-scroll">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <table className="w-full text-left text-sm">
+            <thead>
               <tr>
-                <th className="px-4 py-3">Quiz</th>
-                <th className="px-4 py-3">Course</th>
-                <th className="px-4 py-3">Qs</th>
-                <th className="px-4 py-3">Attempts</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Actions</th>
+                <th className="px-5 py-3">Quiz</th>
+                <th className="px-5 py-3">Course</th>
+                <th className="px-5 py-3">Questions</th>
+                <th className="px-5 py-3">Attempts</th>
+                <th className="px-5 py-3">Pass %</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-slate-100">
-                  <td className="px-4 py-3 font-medium">{r.title}</td>
-                  <td className="px-4 py-3 text-slate-600">{r.course.title}</td>
-                  <td className="px-4 py-3">{r._count.questions}</td>
-                  <td className="px-4 py-3">{r._count.attempts}</td>
-                  <td className="px-4 py-3">
+              {visible.map((r) => (
+                <tr key={r.id}>
+                  <td className="px-5 py-3.5">
+                    <p className="font-semibold text-slate-900">{r.title}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      Max {r.maxAttempts} attempt{r.maxAttempts === 1 ? "" : "s"}
+                    </p>
+                  </td>
+                  <td className="px-5 py-3.5 text-slate-600">{r.course.title}</td>
+                  <td className="num px-5 py-3.5 font-semibold text-slate-800">
+                    {r._count.questions}
+                  </td>
+                  <td className="num px-5 py-3.5 font-semibold text-slate-800">
+                    {r._count.attempts}
+                  </td>
+                  <td className="num px-5 py-3.5 text-slate-700">{r.passPercent}%</td>
+                  <td className="px-5 py-3.5">
                     <Badge variant={r.status === "PUBLISHED" ? "success" : "secondary"}>
-                      {r.status}
+                      {r.status === "PUBLISHED" ? "Published" : "Draft"}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
+                  <td className="px-5 py-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {r.status !== "PUBLISHED" ? (
-                        <button
+                        <Button
                           type="button"
-                          className="text-xs font-medium text-blue-600"
-                          onClick={() => setStatus(r.id, "PUBLISHED")}
+                          size="sm"
+                          variant="secondary"
+                          className="h-7 px-2.5 text-[11px]"
+                          onClick={() => void setStatus(r.id, "PUBLISHED")}
                         >
                           Publish
-                        </button>
+                        </Button>
                       ) : (
-                        <button
+                        <Button
                           type="button"
-                          className="text-xs font-medium text-slate-600"
-                          onClick={() => setStatus(r.id, "DRAFT")}
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-[11px]"
+                          onClick={() => void setStatus(r.id, "DRAFT")}
                         >
                           Unpublish
-                        </button>
+                        </Button>
                       )}
-                      <button
+                      <Button
                         type="button"
-                        className="text-xs font-medium text-red-600"
-                        onClick={() => remove(r.id)}
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-[11px] text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        onClick={() => void remove(r.id)}
                       >
+                        <Trash2 className="h-3 w-3" />
                         Delete
-                      </button>
+                      </Button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                    No quizzes yet
-                  </td>
-                </tr>
+              {visible.length === 0 ? (
+                <TableEmptyRow
+                  colSpan={7}
+                  icon={ClipboardList}
+                  title={
+                    rows.length === 0
+                      ? "No quizzes yet"
+                      : "No quizzes match these filters"
+                  }
+                  description={
+                    rows.length === 0
+                      ? "Create your first quiz using the form above."
+                      : "Try a different search or status filter."
+                  }
+                />
               ) : null}
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          page={safePage}
+          pageCount={pageCount}
+          total={filtered.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

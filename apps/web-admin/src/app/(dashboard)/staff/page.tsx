@@ -14,6 +14,10 @@ import { Button } from "@/components/ui/button";
 import { useSnackbar } from "@/components/ui/snackbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { SearchParamsBoundary } from "@/components/ui/search-params-boundary";
+import { PageHeader, PageMetaPill } from "@/components/ui/page-header";
+import { Input } from "@/components/ui/input";
+import { PaginationBar } from "@/components/ui/data-table";
+import { BriefcaseBusiness } from "lucide-react";
 
 const CACHE_KEY = "lms_cache_staff_v2";
 
@@ -164,14 +168,14 @@ function mapStaff(u: Record<string, unknown>): StaffRow {
 }
 
 function fmtTime(iso: string | null | undefined) {
-  if (!iso) return "—";
+  if (!iso) return "Not marked";
   try {
     return new Date(iso).toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
     });
   } catch {
-    return "—";
+    return "Not marked";
   }
 }
 
@@ -190,6 +194,25 @@ function StaffPageInner() {
   const [chatTask, setChatTask] = useState<TaskRow | null>(null);
   const [chatText, setChatText] = useState("");
   const [expandedTeacherId, setExpandedTeacherId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+
+  const PAGE_SIZE = 8;
+  const filteredStaff = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return staff;
+    return staff.filter((s) =>
+      [s.name, s.email, s.track, s.designation, s.phone]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [staff, query]);
+  const pageCount = Math.max(1, Math.ceil(filteredStaff.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const visibleStaff = filteredStaff.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   const staffIds = useMemo(() => new Set(staff.map((s) => s.id)), [staff]);
 
@@ -369,30 +392,28 @@ function StaffPageInner() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="glass-card flex flex-wrap items-start justify-between gap-3 p-5">
-        <div>
-          <h2 className="text-lg font-semibold">Staff / Teachers</h2>
-          <p className="text-sm text-slate-500">
-            Attendance hours, teaching load, and assignments
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Set course instructor in{" "}
-            <Link href="/courses" className="text-blue-600 hover:underline">
-              Courses
-            </Link>
-            . Teachers create/edit/delete assignments from the app.
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={loading}
-          onClick={() => refresh().catch((e) => show(String(e)))}
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </Button>
-      </div>
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader
+        title="Teachers"
+        description="Attendance hours, teaching load, and assignments. Set a course instructor from Courses."
+        icon={BriefcaseBusiness}
+        meta={
+          <PageMetaPill
+            label="Total"
+            value={loading && staff.length === 0 ? "…" : staff.length}
+          />
+        }
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={loading}
+            onClick={() => refresh().catch((e) => show(String(e)))}
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </Button>
+        }
+      />
 
       {error ? (
         <div className="glass-card border border-rose-100 bg-rose-50/50 p-4 text-sm text-rose-700">
@@ -401,8 +422,26 @@ function StaffPageInner() {
       ) : null}
 
       <div className="glass-card table-scroll overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-[#EEF3FA] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">Teacher roster</h3>
+            <p className="text-xs text-slate-500">
+              {filteredStaff.length} teacher{filteredStaff.length === 1 ? "" : "s"}
+              {query ? ` matching “${query}”` : ""}
+            </p>
+          </div>
+          <Input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search teachers by name, email, track…"
+            className="w-full sm:max-w-xs"
+          />
+        </div>
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50/80 text-slate-500">
+          <thead>
             <tr>
               <th className="px-5 py-3 font-medium">Name</th>
               <th className="px-5 py-3 font-medium">Email / Role</th>
@@ -416,7 +455,7 @@ function StaffPageInner() {
             </tr>
           </thead>
           <tbody>
-            {staff.map((s) => {
+            {visibleStaff.map((s) => {
               const stats = s.teachingStats;
               const courseLine =
                 s.taughtCourses.length > 0
@@ -458,7 +497,7 @@ function StaffPageInner() {
                     <td className="px-5 py-3.5">
                       <p className="text-xs">{s.email}</p>
                       <p className="text-xs text-slate-500">
-                        {s.designation || s.phone?.trim() || "—"}
+                        {s.designation || s.phone?.trim() || "No role set"}
                       </p>
                     </td>
                     <td className="px-5 py-3.5">
@@ -473,17 +512,17 @@ function StaffPageInner() {
                               : "warning"
                         }
                       >
-                        {s.today?.status ?? "—"}
+                        {s.today?.status ?? "Not marked"}
                       </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-xs text-slate-600">
                       {fmtTime(s.today?.checkInAt)} / {fmtTime(s.today?.checkOutAt)}
                     </td>
                     <td className="px-5 py-3.5 text-xs font-semibold">
-                      {s.today ? `${s.today.workedHours}h` : "—"}
+                      {s.today ? `${s.today.workedHours}h` : "No hours yet"}
                     </td>
                     <td className="px-5 py-3.5 text-xs font-semibold text-rose-600">
-                      {s.today ? `${s.today.missingHours}h` : "—"}
+                      {s.today ? `${s.today.missingHours}h` : "Not marked"}
                     </td>
                     <td
                       className="max-w-[160px] px-5 py-3.5 text-xs text-slate-600"
@@ -562,15 +601,24 @@ function StaffPageInner() {
                 </Fragment>
               );
             })}
-            {staff.length === 0 && !loading ? (
+            {visibleStaff.length === 0 && !loading ? (
               <tr>
-                <td colSpan={8} className="px-5 py-8 text-center text-slate-500">
-                  No teachers yet. Add from Users as Teacher.
+                <td colSpan={9} className="px-5 py-8 text-center text-slate-500">
+                  {query
+                    ? "No teachers match this search"
+                    : "No teachers yet. Add from Users as Teacher."}
                 </td>
               </tr>
             ) : null}
           </tbody>
         </table>
+        <PaginationBar
+          page={safePage}
+          pageCount={pageCount}
+          total={filteredStaff.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
       <div className="glass-card p-5">
