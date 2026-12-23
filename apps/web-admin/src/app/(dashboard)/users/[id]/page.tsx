@@ -5,6 +5,14 @@ import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { roleLabel } from "@/lib/roles";
+import {
+  accountStatusBadgeVariant,
+  accountStatusLabel,
+} from "@/lib/account-status";
+import {
+  CredentialsModal,
+  type CredentialView,
+} from "@/components/credentials-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +20,8 @@ import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useSnackbar } from "@/components/ui/snackbar";
 
-const ACCOUNT_TYPES = ["STUDENT", "INTERN", "STAFF"] as const;
-const STATUSES = ["ACTIVE", "INVITED", "INACTIVE"] as const;
+const ACCOUNT_TYPES = ["STUDENT", "STAFF", "INTERN"] as const;
+const STATUSES = ["ACTIVE", "EMAIL_SENT", "INVITED", "INACTIVE"] as const;
 
 type Report = {
   user: {
@@ -41,6 +49,8 @@ type Report = {
     installment1Amount?: number | null;
     installment2Amount?: number | null;
     courseDurationMonths?: number | null;
+    credentialsSentAt?: string | null;
+    credentialsEmailCount?: number;
   };
   attendancePercent: number;
   feesPending: number;
@@ -115,6 +125,8 @@ type RawUser = {
   installment1Amount?: number | null;
   installment2Amount?: number | null;
   courseDurationMonths?: number | null;
+  credentialsSentAt?: string | null;
+  credentialsEmailCount?: number;
 };
 
 type BatchOption = {
@@ -155,6 +167,8 @@ function emptyReportFromUser(u: RawUser): Report {
       installment1Amount: u.installment1Amount,
       installment2Amount: u.installment2Amount,
       courseDurationMonths: u.courseDurationMonths,
+      credentialsSentAt: u.credentialsSentAt ?? null,
+      credentialsEmailCount: u.credentialsEmailCount ?? 0,
     },
     attendancePercent: 0,
     feesPending: 0,
@@ -163,6 +177,32 @@ function emptyReportFromUser(u: RawUser): Report {
     recentAttendance: [],
     fees: [],
     tasks: [],
+  };
+}
+
+function mergeUserDetail(data: Report, detail: RawUser | null): Report {
+  return {
+    ...data,
+    user: {
+      ...data.user,
+      batchId: detail?.batchId ?? data.user.batchId ?? null,
+      experience: detail?.experience ?? data.user.experience ?? null,
+      bio: detail?.bio ?? data.user.bio ?? null,
+      monthlyFee: detail?.monthlyFee ?? data.user.monthlyFee ?? null,
+      totalCourseFee:
+        detail?.totalCourseFee ?? data.user.totalCourseFee ?? null,
+      paymentType: detail?.paymentType ?? data.user.paymentType ?? null,
+      installment1Amount:
+        detail?.installment1Amount ?? data.user.installment1Amount ?? null,
+      installment2Amount:
+        detail?.installment2Amount ?? data.user.installment2Amount ?? null,
+      courseDurationMonths:
+        detail?.courseDurationMonths ?? data.user.courseDurationMonths ?? null,
+      credentialsSentAt:
+        detail?.credentialsSentAt ?? data.user.credentialsSentAt ?? null,
+      credentialsEmailCount:
+        detail?.credentialsEmailCount ?? data.user.credentialsEmailCount ?? 0,
+    },
   };
 }
 
@@ -178,12 +218,16 @@ export default function UserProfilePage() {
   const [shiftSaving, setShiftSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [tempPassword, setTempPassword] = useState<string | null>(null);
-  /** Password admin just set — show once so they can share it (never stored in DB). */
-  const [sharedPassword, setSharedPassword] = useState<string | null>(null);
-  const [tempBusy, setTempBusy] = useState(false);
-  const [inviteBusy, setInviteBusy] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [credModal, setCredModal] = useState<{
+    credentials: CredentialView;
+    title: string;
+    subtitle: string;
+    sentAt?: string | null;
+    error?: string | null;
+  } | null>(null);
+  const [credSending, setCredSending] = useState(false);
   const [hoursPeriod, setHoursPeriod] = useState<"today" | "week" | "month">(
     "today"
   );
@@ -229,7 +273,6 @@ export default function UserProfilePage() {
     installment1Amount: "",
     installment2Amount: "",
     courseDurationMonths: "",
-    password: "",
     courseIds: [] as string[],
   });
 
@@ -262,9 +305,26 @@ export default function UserProfilePage() {
         r.user.courseDurationMonths != null
           ? String(r.user.courseDurationMonths)
           : "",
-      password: "",
       courseIds: r.courses.map((c) => c.id),
     });
+  }
+
+  async function refreshProfile() {
+    if (!params?.id) return;
+    try {
+      const [data, detail] = await Promise.all([
+        api<Report>(`/reports/users/${params.id}`),
+        api<RawUser>(`/users/${params.id}`).catch(() => null),
+      ]);
+      const merged = mergeUserDetail(data, detail);
+      setReport(merged);
+      hydrateForm(merged);
+    } catch {
+      const user = await api<RawUser>(`/users/${params.id}`);
+      const r = emptyReportFromUser(user);
+      setReport(r);
+      hydrateForm(r);
+    }
   }
 
   useEffect(() => {
@@ -277,31 +337,7 @@ export default function UserProfilePage() {
           api<RawUser>(`/users/${params.id}`).catch(() => null),
         ]);
         if (!cancelled) {
-          const merged: Report = {
-            ...data,
-            user: {
-              ...data.user,
-              batchId: detail?.batchId ?? data.user.batchId ?? null,
-              experience: detail?.experience ?? data.user.experience ?? null,
-              bio: detail?.bio ?? data.user.bio ?? null,
-              monthlyFee: detail?.monthlyFee ?? data.user.monthlyFee ?? null,
-              totalCourseFee:
-                detail?.totalCourseFee ?? data.user.totalCourseFee ?? null,
-              paymentType: detail?.paymentType ?? data.user.paymentType ?? null,
-              installment1Amount:
-                detail?.installment1Amount ??
-                data.user.installment1Amount ??
-                null,
-              installment2Amount:
-                detail?.installment2Amount ??
-                data.user.installment2Amount ??
-                null,
-              courseDurationMonths:
-                detail?.courseDurationMonths ??
-                data.user.courseDurationMonths ??
-                null,
-            },
-          };
+          const merged = mergeUserDetail(data, detail);
           setReport(merged);
           hydrateForm(merged);
         }
@@ -386,6 +422,19 @@ export default function UserProfilePage() {
     };
   }, [params?.id]);
 
+  useEffect(() => {
+    const onUserUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<Record<string, unknown>>).detail;
+      const userId = String(detail?.userId || "");
+      if (userId && userId !== params?.id) return;
+      if (editing) return;
+      void refreshProfile();
+    };
+    window.addEventListener("lms:user-updated", onUserUpdated);
+    return () => window.removeEventListener("lms:user-updated", onUserUpdated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params?.id, editing]);
+
   if (error) {
     return (
       <div className="glass-card space-y-3 p-5">
@@ -405,6 +454,7 @@ export default function UserProfilePage() {
   const isStudent = u.accountType === "STUDENT";
   const isTeacher = u.accountType === "STAFF";
   const isIntern = u.accountType === "INTERN";
+  const suspended = u.status === "INACTIVE";
   const backHref = isStudent
     ? "/students"
     : isTeacher
@@ -431,27 +481,135 @@ export default function UserProfilePage() {
     }
   }
 
-  async function generateTemporaryPassword() {
+  async function resetUserPassword() {
     if (!params?.id) return;
     if (
       !window.confirm(
-        "Generate a temporary password? The user will be activated and any open invitations revoked. The password is shown once."
+        "Reset the login password?\n\nA new unique password will be generated and the current password will stop working immediately. Active sessions will be signed out."
       )
     ) {
       return;
     }
-    setTempBusy(true);
+    setPasswordBusy(true);
     try {
-      const res = await api<{ temporaryPassword: string }>(
-        `/users/${params.id}/temporary-password`,
-        { method: "POST" }
+      const res = await api<{
+        credentials: CredentialView;
+        emailed: boolean;
+        emailError?: string | null;
+        sentAt?: string | null;
+        status: string;
+      }>(`/users/${params.id}/reset-password`, { method: "POST" });
+      setCredModal({
+        credentials: res.credentials,
+        title: "Password Reset — New Login Credentials",
+        subtitle: res.emailed
+          ? `A new password was generated and emailed to ${res.credentials.email}.`
+          : "A new password was generated. The email could not be sent — review the credentials below.",
+        sentAt: res.sentAt ?? null,
+        error: res.emailError ?? null,
+      });
+      show(
+        res.emailed
+          ? "Password reset and login credentials emailed"
+          : "Password reset — email not sent",
+        res.emailed ? "info" : "error"
       );
-      setTempPassword(res.temporaryPassword);
-      show("Temporary password generated");
+      await refreshProfile();
     } catch (e) {
-      show(String(e), "error");
+      show(e instanceof Error ? e.message : "Password reset failed", "error");
     } finally {
-      setTempBusy(false);
+      setPasswordBusy(false);
+    }
+  }
+
+  async function resendCredentials() {
+    if (!params?.id) return;
+    if (
+      !window.confirm(
+        "Resend login credentials?\n\nA new unique password will be generated and emailed to the user. The current password will stop working immediately and active sessions will be signed out."
+      )
+    ) {
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      const res = await api<{
+        credentials: CredentialView;
+        sentAt: string;
+        status: string;
+      }>(`/users/${params.id}/resend-credentials`, { method: "POST" });
+      setCredModal({
+        credentials: res.credentials,
+        title: "Login Credentials Sent",
+        subtitle: `New login credentials were emailed to ${res.credentials.email}.`,
+        sentAt: res.sentAt,
+        error: null,
+      });
+      show(`Login credentials sent to ${res.credentials.email}`);
+      await refreshProfile();
+    } catch (e) {
+      show(
+        e instanceof Error ? e.message : "Could not resend credentials",
+        "error"
+      );
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
+
+  async function toggleSuspend() {
+    if (!params?.id || !report) return;
+    const isSuspended = report.user.status === "INACTIVE";
+    const nextStatus = isSuspended ? "ACTIVE" : "INACTIVE";
+    const name = report.user.fullName;
+    const confirmed = isSuspended
+      ? window.confirm(`Activate ${name}? They will be able to sign in again.`)
+      : window.confirm(
+          `Suspend ${name}?\n\nThey will be signed out immediately and blocked from signing in until reactivated.`
+        );
+    if (!confirmed) return;
+    setStatusBusy(true);
+    try {
+      await api(`/users/${params.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      show(isSuspended ? `${name} activated` : `${name} suspended`);
+      await refreshProfile();
+    } catch (e) {
+      show(
+        e instanceof Error ? e.message : "Could not update account status",
+        "error"
+      );
+    } finally {
+      setStatusBusy(false);
+    }
+  }
+
+  async function sendModalCredentials() {
+    const current = credModal;
+    if (!current || !params?.id) return;
+    setCredSending(true);
+    try {
+      const res = await api<{ sentAt: string; status: string }>(
+        `/users/${current.credentials.userId}/send-credentials`,
+        {
+          method: "POST",
+          body: JSON.stringify({ password: current.credentials.password }),
+        }
+      );
+      setCredModal((prev) =>
+        prev ? { ...prev, sentAt: res.sentAt, error: null } : prev
+      );
+      show(`Login credentials sent to ${current.credentials.email}`);
+      await refreshProfile();
+    } catch (e) {
+      const msg =
+        e instanceof Error ? e.message : "Could not send credentials email";
+      setCredModal((prev) => (prev ? { ...prev, error: msg } : prev));
+      show(msg, "error");
+    } finally {
+      setCredSending(false);
     }
   }
 
@@ -473,13 +631,6 @@ export default function UserProfilePage() {
         batchId: form.batchId.trim() || null,
         courseIds: form.courseIds,
       };
-      if (form.password.trim()) {
-        if (form.password.trim().length < 8) {
-          show("Password must be at least 8 characters", "error");
-          return;
-        }
-        body.password = form.password.trim();
-      }
       if (form.accountType === "STUDENT") {
         const monthly = Number(form.monthlyFee);
         const total = Number(form.totalCourseFee);
@@ -504,30 +655,9 @@ export default function UserProfilePage() {
         method: "PATCH",
         body: JSON.stringify(body),
       });
-      const justSet =
-        typeof body.password === "string" ? String(body.password) : "";
-      if (justSet) {
-        setSharedPassword(justSet);
-        setTempPassword(null);
-        show(
-          "User saved. Copy the password below and share it — it will not be shown again."
-        );
-      } else {
-        show("User saved");
-      }
+      show("User saved");
       setEditing(false);
-      setForm((f) => ({ ...f, password: "" }));
-      // Reload profile
-      try {
-        const data = await api<Report>(`/reports/users/${params.id}`);
-        setReport(data);
-        hydrateForm(data);
-      } catch {
-        const user = await api<RawUser>(`/users/${params.id}`);
-        const r = emptyReportFromUser(user);
-        setReport(r);
-        hydrateForm(r);
-      }
+      await refreshProfile();
     } catch (err) {
       show(err instanceof Error ? err.message : "Save failed", "error");
     } finally {
@@ -554,7 +684,11 @@ export default function UserProfilePage() {
             <p className="text-sm text-slate-500">{u.email}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Badge variant="secondary">{roleLabel(u.accountType)}</Badge>
-              {u.status ? <Badge variant="outline">{u.status}</Badge> : null}
+              {u.status ? (
+                <Badge variant={accountStatusBadgeVariant(u.status)}>
+                  {accountStatusLabel(u.status)}
+                </Badge>
+              ) : null}
               {u.track ? <Badge variant="outline">{u.track}</Badge> : null}
             </div>
           </div>
@@ -577,6 +711,47 @@ export default function UserProfilePage() {
           </Button>
           {u.accountType !== "SUPER_ADMIN" ? (
             <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={passwordBusy || suspended}
+                title={
+                  suspended
+                    ? "Activate the account before issuing credentials"
+                    : undefined
+                }
+                onClick={() => void resetUserPassword()}
+              >
+                {passwordBusy ? "Working…" : "Reset password"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={passwordBusy || suspended}
+                title={
+                  suspended
+                    ? "Activate the account before sending credentials"
+                    : undefined
+                }
+                onClick={() => void resendCredentials()}
+              >
+                Resend credentials
+              </Button>
+              <Button
+                type="button"
+                variant={suspended ? "default" : "destructive"}
+                size="sm"
+                disabled={statusBusy}
+                onClick={() => void toggleSuspend()}
+              >
+                {statusBusy
+                  ? "Working…"
+                  : suspended
+                    ? "Activate user"
+                    : "Suspend user"}
+              </Button>
               <Button
                 type="button"
                 variant="secondary"
@@ -611,7 +786,7 @@ export default function UserProfilePage() {
           <div>
             <h3 className="font-semibold">Edit user</h3>
             <p className="text-xs text-slate-500">
-              Name, email, type, password, track, phone &amp; course enrollments
+              Name, email, type, status, track, phone &amp; course enrollments
             </p>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
@@ -663,7 +838,7 @@ export default function UserProfilePage() {
               >
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {accountStatusLabel(s)}
                   </option>
                 ))}
               </select>
@@ -825,91 +1000,14 @@ export default function UserProfilePage() {
                 ) : null}
               </>
             ) : null}
-            <div className="space-y-1.5">
-              <Label>Set login password (optional)</Label>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label>Login password</Label>
               <p className="text-xs text-slate-500">
-                Backend stores this hash as the only login password. Give the
-                same value to the user — they can sign in immediately (min 8
-                chars). Leave blank to keep the current password.
+                Passwords are generated by the system and stored securely
+                hashed. Use <strong>Reset password</strong> or{" "}
+                <strong>Resend credentials</strong> to issue a new unique
+                password and email it to the user.
               </p>
-              <div className="flex gap-2">
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  value={form.password}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, password: e.target.value }))
-                  }
-                  placeholder="Leave blank to keep current"
-                  minLength={8}
-                  autoComplete="new-password"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setShowPassword((v) => !v)}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </Button>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={tempBusy || !params?.id}
-                  onClick={() => void generateTemporaryPassword()}
-                >
-                  {tempBusy ? "Generating…" : "Generate temporary password"}
-                </Button>
-                {form.status === "INVITED" ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={inviteBusy || !params?.id}
-                    onClick={() => {
-                      setInviteBusy(true);
-                      api(`/users/${params.id}/resend-invitation`, {
-                        method: "POST",
-                      })
-                        .then(() => show("Invitation resent"))
-                        .catch((e) => show(String(e), "error"))
-                        .finally(() => setInviteBusy(false));
-                    }}
-                  >
-                    {inviteBusy ? "Sending…" : "Resend invitation"}
-                  </Button>
-                ) : null}
-              </div>
-              {tempPassword ? (
-                <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
-                  <p className="font-semibold text-amber-900">
-                    Temporary password (copy now — not shown again)
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-white px-2 py-1 font-mono text-slate-900">
-                      {tempPassword}
-                    </code>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(tempPassword);
-                        show("Copied");
-                      }}
-                    >
-                      Copy
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setTempPassword(null)}
-                    >
-                      Dismiss
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
             </div>
           </div>
 
@@ -1098,7 +1196,19 @@ export default function UserProfilePage() {
           <h3 className="mb-3 font-semibold">Details</h3>
           <dl className="space-y-2 text-sm">
             <Row label="Role" value={roleLabel(u.accountType)} />
-            <Row label="Status" value={u.status || "-"} />
+            <Row label="Status" value={accountStatusLabel(u.status)} />
+            <Row
+              label="Credentials email"
+              value={
+                u.credentialsSentAt
+                  ? `${new Date(u.credentialsSentAt).toLocaleString()}${
+                      u.credentialsEmailCount
+                        ? ` (${u.credentialsEmailCount}×)`
+                        : ""
+                    }`
+                  : "Not sent yet"
+              }
+            />
             <Row label="Email" value={u.email} />
             <Row label="Phone" value={u.phone || "-"} />
             <Row label="Track" value={u.track || "-"} />
@@ -1140,90 +1250,44 @@ export default function UserProfilePage() {
           </dl>
           {u.accountType !== "SUPER_ADMIN" ? (
             <div className="mt-4 border-t border-slate-100 pt-4">
-              <p className="mb-1 text-sm font-medium text-slate-800">Password</p>
-              <p className="mb-2 text-xs text-slate-500">
-                Passwords are encrypted — they can never be viewed later on this
-                page. To tell a user their login: click{" "}
-                <strong>Edit user</strong>, type a new password (min 8), Save —
-                then copy it from the yellow box. Or generate a temporary
-                password (shown once). App login: use matching type (Student /
-                Intern / Staff).
+              <p className="mb-1 text-sm font-medium text-slate-800">
+                Login credentials
               </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={tempBusy || !params?.id}
-                onClick={() => void generateTemporaryPassword()}
-              >
-                {tempBusy ? "Generating…" : "Generate temporary password"}
-              </Button>
-              {sharedPassword ? (
-                <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
-                  <p className="font-semibold text-emerald-900">
-                    New password active — copy and share with the user now
-                  </p>
-                  <p className="mt-1 text-xs text-emerald-800">
-                    This will not appear again after you dismiss. Login email:{" "}
-                    {u.email}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-white px-2 py-1 font-mono text-slate-900">
-                      {sharedPassword}
-                    </code>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(sharedPassword);
-                        show("Copied");
-                      }}
-                    >
-                      Copy
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setSharedPassword(null)}
-                    >
-                      Dismiss
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-              {tempPassword ? (
-                <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
-                  <p className="font-semibold text-amber-900">
-                    Temporary password (copy now — not shown again)
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-white px-2 py-1 font-mono text-slate-900">
-                      {tempPassword}
-                    </code>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(tempPassword);
-                        show("Copied");
-                      }}
-                    >
-                      Copy
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setTempPassword(null)}
-                    >
-                      Dismiss
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+              <p className="mb-3 text-xs text-slate-500">
+                Passwords are stored hashed and can never be viewed later. Reset
+                or resend credentials to generate a new unique password — you
+                can review it before sending the official email.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={passwordBusy || suspended}
+                  title={
+                    suspended
+                      ? "Activate the account before issuing credentials"
+                      : undefined
+                  }
+                  onClick={() => void resetUserPassword()}
+                >
+                  Reset password
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={passwordBusy || suspended}
+                  title={
+                    suspended
+                      ? "Activate the account before sending credentials"
+                      : undefined
+                  }
+                  onClick={() => void resendCredentials()}
+                >
+                  Resend login credentials
+                </Button>
+              </div>
             </div>
           ) : null}
         </div>
@@ -1458,6 +1522,21 @@ export default function UserProfilePage() {
           ) : null}
         </div>
       )}
+
+      <CredentialsModal
+        open={Boolean(credModal)}
+        credentials={credModal?.credentials ?? null}
+        title={credModal?.title}
+        subtitle={credModal?.subtitle}
+        sentAt={credModal?.sentAt ?? null}
+        sendError={credModal?.error ?? null}
+        sending={credSending}
+        allowSend
+        onSend={() => void sendModalCredentials()}
+        onClose={() => {
+          if (!credSending) setCredModal(null);
+        }}
+      />
     </div>
   );
 }

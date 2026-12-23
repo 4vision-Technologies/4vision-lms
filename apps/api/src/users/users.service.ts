@@ -1,8 +1,10 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -15,6 +17,11 @@ import {
 import * as argon2 from "argon2";
 import { createHash, randomBytes } from "crypto";
 import { canChangeAccountType } from "../common/production-guards";
+import {
+  generateCredentialPassword,
+  lmsLoginUrl,
+  passwordFingerprint,
+} from "../common/credentials";
 import { MailService } from "../mail/mail.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -23,6 +30,8 @@ import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from "./users.dto";
 
 @Injectable()
 export class UsersService {
+  private readonly log = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
@@ -30,6 +39,43 @@ export class UsersService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeGateway
   ) {}
+
+  private passwordPepper(): string {
+    return this.config.get<string>("JWT_SECRET") ?? "fourvision-lms-password-pepper";
+  }
+
+  private fingerprintFor(password: string): string {
+    return passwordFingerprint(password, this.passwordPepper());
+  }
+
+  private credentialLoginUrl(): string {
+    return lmsLoginUrl(
+      this.config.get<string>("APP_URL"),
+      this.config.get<string>("LMS_LOGIN_URL")
+    );
+  }
+
+  /**
+   * Generate a cryptographically secure F4vision_ password and verify its
+   * fingerprint is not already used by any account before saving.
+   */
+  private async generateUniqueCredential(): Promise<{
+    password: string;
+    fingerprint: string;
+  }> {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const password = generateCredentialPassword();
+      const fingerprint = this.fingerprintFor(password);
+      const clash = await this.prisma.user.findUnique({
+        where: { passwordFingerprint: fingerprint },
+        select: { id: true },
+      });
+      if (!clash) return { password, fingerprint };
+    }
+    throw new BadRequestException(
+      "Could not generate a unique password — please try again"
+    );
+  }
 
   async listBatches() {
     const rows = await this.prisma.batch.findMany({
@@ -361,6 +407,9 @@ export class UsersService {
           projects: u.projects,
           invitedAt: u.invitedAt,
           activatedAt: u.activatedAt,
+          credentialsSentAt: u.credentialsSentAt,
+          credentialsEmailCount: u.credentialsEmailCount,
+          hasPassword: Boolean(u.passwordHash),
           lastLoginAt: u.lastLoginAt,
           latestInvitation: u.invitations[0]
             ? {
@@ -418,6 +467,9 @@ export class UsersService {
       roles: u.roles.map((r) => r.role.code),
       invitedAt: u.invitedAt,
       activatedAt: u.activatedAt,
+      credentialsSentAt: u.credentialsSentAt,
+      credentialsEmailCount: u.credentialsEmailCount,
+      hasPassword: Boolean(u.passwordHash),
       lastLoginAt: u.lastLoginAt,
       createdAt: u.createdAt,
       // Never expose invitation tokenHash (or passwordHash).
@@ -442,7 +494,8 @@ export class UsersService {
       throw new ForbiddenException("Cannot reset SUPER_ADMIN via this endpoint");
     }
 
-    const temporaryPassword = this.makeTempPassword();
+    const { password: temporaryPassword, fingerprint } =
+      await this.generateUniqueCredential();
     const passwordHash = await argon2.hash(temporaryPassword, {
       type: argon2.argon2id,
     });
@@ -452,6 +505,7 @@ export class UsersService {
         where: { id: userId },
         data: {
           passwordHash,
+          passwordFingerprint: fingerprint,
           status: AccountStatus.ACTIVE,
           activatedAt: user.activatedAt ?? new Date(),
         },
@@ -474,14 +528,20 @@ export class UsersService {
       });
     });
 
+    let emailed = false;
+    let emailError: string | undefined;
     try {
       await this.mail.sendTemporaryPassword({
         to: user.email,
         fullName: user.fullName,
         temporaryPassword,
       });
-    } catch {
-      // Mail optional — admin still receives plaintext once in API response.
+      emailed = true;
+    } catch (e) {
+      emailError = e instanceof Error ? e.message : "Email delivery failed";
+      this.log.warn(
+        `Temporary password email failed for ${user.email}: ${emailError}`
+      );
     }
 
     void actorId; // reserved for future audit log
@@ -489,19 +549,284 @@ export class UsersService {
       userId: user.id,
       email: user.email,
       temporaryPassword,
-      emailed: true,
+      emailed,
+      emailError,
     };
   }
 
-  private makeTempPassword(): string {
-    const alphabet =
-      "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
-    const bytes = randomBytes(12);
-    let out = "";
-    for (let i = 0; i < 12; i++) {
-      out += alphabet[bytes[i]! % alphabet.length];
+  private credentialsPayload(
+    user: { id: string; fullName: string; email: string; accountType: AccountType },
+    password: string
+  ) {
+    return {
+      userId: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      password,
+      accountType: user.accountType,
+      loginUrl: this.credentialLoginUrl(),
+    };
+  }
+
+  private mailErrorMessage(e: unknown): string {
+    const msg = e instanceof Error ? e.message : "Unknown email error";
+    return msg.length > 300 ? `${msg.slice(0, 297)}…` : msg;
+  }
+
+  /**
+   * Email the admin-reviewed credentials for a user that was just created.
+   * Verifies the supplied password still matches the stored Argon2 hash first.
+   */
+  async sendLoginCredentials(userId: string, password: string, actorId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    if (user.accountType === AccountType.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        "Cannot email credentials for a SUPER_ADMIN account"
+      );
     }
-    return out;
+    if (user.status === AccountStatus.INACTIVE) {
+      throw new BadRequestException(
+        "This account is suspended. Activate it before sending login credentials."
+      );
+    }
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        "This user has no password yet. Reset the password to generate new credentials."
+      );
+    }
+    const plain = (password ?? "").trim();
+    if (!plain) {
+      throw new BadRequestException("Password is required to send credentials");
+    }
+    const matches = await argon2.verify(user.passwordHash, plain);
+    if (!matches) {
+      throw new ConflictException(
+        "These credentials are no longer valid. Use Reset password or Resend login credentials to generate a new password."
+      );
+    }
+
+    try {
+      await this.mail.sendLoginCredentials({
+        fullName: user.fullName,
+        email: user.email,
+        password: plain,
+        accountType: user.accountType,
+        loginUrl: this.credentialLoginUrl(),
+      });
+    } catch (e) {
+      const msg = this.mailErrorMessage(e);
+      this.log.error(`Credentials email failed for ${user.email}: ${msg}`);
+      throw new BadGatewayException(`Email delivery failed: ${msg}`);
+    }
+
+    const sentAt = new Date();
+    const nextStatus =
+      user.status === AccountStatus.ACTIVE
+        ? AccountStatus.ACTIVE
+        : AccountStatus.EMAIL_SENT;
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        status: nextStatus,
+        credentialsSentAt: sentAt,
+        credentialsEmailCount: { increment: 1 },
+      },
+    });
+    this.realtime.emitToAdmins("user:updated", {
+      userId: user.id,
+      status: nextStatus,
+      credentialsSentAt: sentAt.toISOString(),
+    });
+
+    void actorId;
+    return {
+      ok: true,
+      emailed: true,
+      sentTo: user.email,
+      sentAt: sentAt.toISOString(),
+      status: nextStatus,
+      loginUrl: this.credentialLoginUrl(),
+    };
+  }
+
+  /**
+   * Reset password: generate + save a fresh unique password, then try to email it.
+   * The plaintext is returned once to the authorized admin even if email is unavailable.
+   */
+  async resetCredentials(userId: string, actorId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    if (user.accountType === AccountType.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        "Cannot reset SUPER_ADMIN password via this endpoint"
+      );
+    }
+    if (user.status === AccountStatus.INACTIVE) {
+      throw new BadRequestException(
+        "This account is suspended. Activate it before resetting the password."
+      );
+    }
+
+    const creds = await this.generateUniqueCredential();
+    const passwordHash = await argon2.hash(creds.password, {
+      type: argon2.argon2id,
+    });
+    const isActive = user.status === AccountStatus.ACTIVE;
+
+    // Save first so the password shown to the admin is always the stored one.
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          passwordFingerprint: creds.fingerprint,
+          status: isActive ? AccountStatus.ACTIVE : AccountStatus.INVITED,
+          invitedAt: isActive ? user.invitedAt : new Date(),
+        },
+      }),
+      this.prisma.invitation.updateMany({
+        where: { userId: user.id, usedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    let emailed = false;
+    let emailError: string | undefined;
+    let sentAt: Date | null = null;
+    let nextStatus: AccountStatus = isActive
+      ? AccountStatus.ACTIVE
+      : AccountStatus.INVITED;
+    try {
+      await this.mail.sendLoginCredentials({
+        fullName: user.fullName,
+        email: user.email,
+        password: creds.password,
+        accountType: user.accountType,
+        loginUrl: this.credentialLoginUrl(),
+      });
+      emailed = true;
+      sentAt = new Date();
+      nextStatus = isActive ? AccountStatus.ACTIVE : AccountStatus.EMAIL_SENT;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          status: nextStatus,
+          credentialsSentAt: sentAt,
+          credentialsEmailCount: { increment: 1 },
+        },
+      });
+    } catch (e) {
+      emailError = this.mailErrorMessage(e);
+      this.log.warn(
+        `Password reset email failed for ${user.email}: ${emailError}`
+      );
+    }
+
+    this.realtime.emitToAdmins("user:updated", {
+      userId: user.id,
+      status: nextStatus,
+      credentialsSentAt: sentAt ? sentAt.toISOString() : null,
+    });
+    void actorId;
+    return {
+      user: await this.getById(user.id),
+      credentials: this.credentialsPayload(user, creds.password),
+      emailed,
+      emailError,
+      sentAt: sentAt ? sentAt.toISOString() : null,
+      status: nextStatus,
+    };
+  }
+
+  /**
+   * Resend login credentials: generate a new password, deliver the email, and
+   * only commit the password change once delivery succeeds.
+   */
+  async resendCredentials(userId: string, actorId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    if (user.accountType === AccountType.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        "Cannot resend credentials for a SUPER_ADMIN account"
+      );
+    }
+    if (user.status === AccountStatus.INACTIVE) {
+      throw new BadRequestException(
+        "This account is suspended. Activate it before resending login credentials."
+      );
+    }
+
+    const creds = await this.generateUniqueCredential();
+    const passwordHash = await argon2.hash(creds.password, {
+      type: argon2.argon2id,
+    });
+
+    try {
+      await this.mail.sendLoginCredentials({
+        fullName: user.fullName,
+        email: user.email,
+        password: creds.password,
+        accountType: user.accountType,
+        loginUrl: this.credentialLoginUrl(),
+      });
+    } catch (e) {
+      const msg = this.mailErrorMessage(e);
+      this.log.error(`Resend credentials failed for ${user.email}: ${msg}`);
+      throw new BadGatewayException(`Email delivery failed: ${msg}`);
+    }
+
+    const sentAt = new Date();
+    const nextStatus =
+      user.status === AccountStatus.ACTIVE
+        ? AccountStatus.ACTIVE
+        : AccountStatus.EMAIL_SENT;
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          passwordFingerprint: creds.fingerprint,
+          status: nextStatus,
+          credentialsSentAt: sentAt,
+          credentialsEmailCount: { increment: 1 },
+        },
+      }),
+      this.prisma.invitation.updateMany({
+        where: { userId: user.id, usedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    this.realtime.emitToAdmins("user:updated", {
+      userId: user.id,
+      status: nextStatus,
+      credentialsSentAt: sentAt.toISOString(),
+    });
+    void actorId;
+    return {
+      user: await this.getById(user.id),
+      credentials: this.credentialsPayload(user, creds.password),
+      emailed: true,
+      sentAt: sentAt.toISOString(),
+      status: nextStatus,
+    };
   }
 
   /** Comprehensive student detail for the admin dashboard. */
@@ -716,36 +1041,46 @@ export class UsersService {
     };
   }
 
+  /**
+   * Admin-only account creation. The server always generates a unique
+   * F4vision_ password (Argon2id hash + uniqueness fingerprint). The plaintext
+   * is returned once in the creation response so the admin can review it
+   * before choosing to email it.
+   */
   async create(dto: CreateUserDto, createdById?: string) {
     if (dto.accountType === AccountType.SUPER_ADMIN) {
-      throw new BadRequestException("Cannot invite SUPER_ADMIN via this endpoint");
+      throw new BadRequestException("Cannot create SUPER_ADMIN via this endpoint");
     }
 
     const email = dto.email.toLowerCase().trim();
     const existing = await this.prisma.user.findUnique({ where: { email } });
-    if (existing) throw new ConflictException("Email already registered");
+    if (existing) {
+      throw new ConflictException("An account with this email already exists");
+    }
 
     const role = await this.prisma.role.findUnique({
       where: { code: this.roleCodeFor(dto.accountType) },
     });
     if (!role) throw new BadRequestException("Role missing — run seed");
 
-    const hasPassword = Boolean(dto.password?.trim());
-    const passwordHash = hasPassword
-      ? await argon2.hash(dto.password!.trim(), { type: argon2.argon2id })
-      : null;
+    const { password, fingerprint } = await this.generateUniqueCredential();
+    const passwordHash = await argon2.hash(password, {
+      type: argon2.argon2id,
+    });
 
     const user = await this.prisma.user.create({
       data: {
         fullName: dto.fullName.trim(),
         email,
         passwordHash,
+        passwordFingerprint: fingerprint,
         accountType: dto.accountType,
-        status: hasPassword ? AccountStatus.ACTIVE : AccountStatus.INVITED,
+        // Created – Email Pending until the admin sends the credentials email.
+        status: AccountStatus.INVITED,
         designation: dto.designation,
         experience: dto.experience?.trim() || null,
         bio: dto.bio?.trim() || null,
-        phone: dto.phone,
+        phone: dto.phone?.trim() || null,
         track: dto.track,
         departmentId: dto.departmentId,
         batchId: dto.batchId,
@@ -758,8 +1093,8 @@ export class UsersService {
         feeStartDate: dto.feeStartDate ? new Date(dto.feeStartDate) : null,
         feeDueDay: dto.feeDueDay ?? 5,
         createdById,
-        invitedAt: hasPassword ? null : new Date(),
-        activatedAt: hasPassword ? new Date() : null,
+        invitedAt: new Date(),
+        activatedAt: null,
         roles: { create: { roleId: role.id } },
       },
     });
@@ -822,20 +1157,18 @@ export class UsersService {
       });
     }
 
-    const send = !hasPassword && dto.sendInvitation !== false;
-    let invitationMeta: { expiresAt: Date } | null = null;
-    if (send) {
-      const { token, expiresAt } = await this.createInvitation(user.id, createdById);
-      await this.mail.sendInvitation({
-        fullName: user.fullName,
-        email: user.email,
-        accountType: user.accountType,
-        invitationLink: this.invitationLink(token),
-      });
-      invitationMeta = { expiresAt };
-    }
+    this.realtime.emitToAdmins("user:created", {
+      userId: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      accountType: user.accountType,
+      status: user.status,
+    });
 
-    return { user: await this.getById(user.id), invitation: invitationMeta };
+    return {
+      user: await this.getById(user.id),
+      credentials: this.credentialsPayload(user, password),
+    };
   }
 
   /** Mobile/self profile — photo + phone only. */
@@ -960,6 +1293,17 @@ export class UsersService {
       data.passwordHash = await argon2.hash(passwordPlain, {
         type: argon2.argon2id,
       });
+      const fingerprint = this.fingerprintFor(passwordPlain);
+      const clash = await this.prisma.user.findUnique({
+        where: { passwordFingerprint: fingerprint },
+        select: { id: true },
+      });
+      if (clash && clash.id !== id) {
+        throw new BadRequestException(
+          "This password is already in use by another account. Please choose a different password."
+        );
+      }
+      data.passwordFingerprint = fingerprint;
       // Admin-set password is the login source of truth — activate so sign-in works.
       if (existing.status !== AccountStatus.ACTIVE) {
         data.status = AccountStatus.ACTIVE;
@@ -981,6 +1325,20 @@ export class UsersService {
     }
 
     await this.prisma.user.update({ where: { id }, data });
+
+    if (dto.status === AccountStatus.INACTIVE) {
+      // Suspension must end active sessions immediately.
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    if (dto.status !== undefined && dto.status !== existing.status) {
+      this.realtime.emitToAdmins("user:updated", {
+        userId: id,
+        status: dto.status,
+      });
+    }
 
     if (passwordChanged) {
       // Drop old sessions + open invites/reset tokens so the new password is authoritative.

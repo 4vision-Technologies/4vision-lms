@@ -7,6 +7,10 @@ import { GraduationCap } from "lucide-react";
 import { api } from "@/lib/api";
 import { readListCache, writeListCache } from "@/lib/list-cache";
 import { FeeStatusBadge } from "@/lib/fee-display";
+import {
+  accountStatusBadgeVariant,
+  accountStatusLabel,
+} from "@/lib/account-status";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,11 +59,11 @@ type StudentsCache = {
 };
 
 function accountStatusBadge(status: string) {
-  const s = status.toUpperCase();
-  if (s === "ACTIVE") return <Badge variant="success">{status}</Badge>;
-  if (s === "INVITED" || s === "PENDING") return <Badge variant="warning">{status}</Badge>;
-  if (s === "SUSPENDED" || s === "INACTIVE") return <Badge variant="danger">{status}</Badge>;
-  return <Badge variant="outline">{status}</Badge>;
+  return (
+    <Badge variant={accountStatusBadgeVariant(status)}>
+      {accountStatusLabel(status)}
+    </Badge>
+  );
 }
 
 function tabLabel(c: CourseTab) {

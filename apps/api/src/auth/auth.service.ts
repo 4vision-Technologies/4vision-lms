@@ -8,6 +8,7 @@ import { JwtService } from "@nestjs/jwt";
 import { AccountStatus } from "@prisma/client";
 import * as argon2 from "argon2";
 import { createHash, randomBytes, randomInt } from "crypto";
+import { passwordFingerprint } from "../common/credentials";
 import { MailService } from "../mail/mail.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -65,6 +66,29 @@ export class AuthService {
     });
   }
 
+  /**
+   * Reject a password that another account already uses and return its
+   * peppered fingerprint for storage alongside the Argon2 hash.
+   */
+  private async claimPasswordFingerprint(
+    password: string,
+    userId: string
+  ): Promise<string> {
+    const pepper =
+      this.config.get<string>("JWT_SECRET") ?? "fourvision-lms-password-pepper";
+    const fingerprint = passwordFingerprint(password, pepper);
+    const clash = await this.prisma.user.findUnique({
+      where: { passwordFingerprint: fingerprint },
+      select: { id: true },
+    });
+    if (clash && clash.id !== userId) {
+      throw new BadRequestException(
+        "This password is already in use by another account. Please choose a different password."
+      );
+    }
+    return fingerprint;
+  }
+
   private async signUser(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
@@ -120,15 +144,29 @@ export class AuthService {
     if (!user?.passwordHash) {
       throw new UnauthorizedException("Invalid email or password");
     }
-    if (user.status !== AccountStatus.ACTIVE) {
+    if (
+      user.status !== AccountStatus.ACTIVE &&
+      user.status !== AccountStatus.EMAIL_SENT &&
+      user.status !== AccountStatus.INVITED
+    ) {
       throw new UnauthorizedException("Invalid email or password");
     }
     const ok = await argon2.verify(user.passwordHash, password);
     if (!ok) throw new UnauthorizedException("Invalid email or password");
 
+    const activatedNow = user.status !== AccountStatus.ACTIVE;
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { lastLoginAt: new Date() },
+      data: {
+        lastLoginAt: new Date(),
+        // First successful sign-in with emailed credentials activates the account.
+        ...(activatedNow
+          ? {
+              status: AccountStatus.ACTIVE,
+              activatedAt: user.activatedAt ?? new Date(),
+            }
+          : {}),
+      },
     });
 
     return this.signUser(user.id);
@@ -141,6 +179,13 @@ export class AuthService {
     });
     if (!row || row.revokedAt || row.expiresAt.getTime() < Date.now()) {
       throw new UnauthorizedException("Invalid or expired refresh token");
+    }
+    const account = await this.prisma.user.findUnique({
+      where: { id: row.userId },
+      select: { status: true },
+    });
+    if (!account || account.status === AccountStatus.INACTIVE) {
+      throw new UnauthorizedException("Account is suspended");
     }
     await this.prisma.refreshToken.update({
       where: { id: row.id },
@@ -175,7 +220,12 @@ export class AuthService {
       throw new BadRequestException("Invitation has expired");
     }
 
-    const passwordHash = await argon2.hash(dto.password.trim(), {
+    const passwordPlain = dto.password.trim();
+    const fingerprint = await this.claimPasswordFingerprint(
+      passwordPlain,
+      invitation.userId
+    );
+    const passwordHash = await argon2.hash(passwordPlain, {
       type: argon2.argon2id,
     });
 
@@ -184,6 +234,7 @@ export class AuthService {
         where: { id: invitation.userId },
         data: {
           passwordHash,
+          passwordFingerprint: fingerprint,
           status: AccountStatus.ACTIVE,
           activatedAt: new Date(),
         },
@@ -210,7 +261,11 @@ export class AuthService {
     };
 
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user?.passwordHash || user.status !== AccountStatus.ACTIVE) {
+    if (
+      !user?.passwordHash ||
+      (user.status !== AccountStatus.ACTIVE &&
+        user.status !== AccountStatus.EMAIL_SENT)
+    ) {
       return generic;
     }
 
@@ -274,12 +329,14 @@ export class AuthService {
     const passwordHash = await argon2.hash(password, {
       type: argon2.argon2id,
     });
+    const fingerprint = await this.claimPasswordFingerprint(password, user.id);
 
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
         data: {
           passwordHash,
+          passwordFingerprint: fingerprint,
           status: AccountStatus.ACTIVE,
           activatedAt: user.activatedAt ?? new Date(),
         },
@@ -325,11 +382,12 @@ export class AuthService {
       throw new BadRequestException("Current password is incorrect");
     }
 
+    const fingerprint = await this.claimPasswordFingerprint(next, userId);
     const passwordHash = await argon2.hash(next, { type: argon2.argon2id });
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: userId },
-        data: { passwordHash },
+        data: { passwordHash, passwordFingerprint: fingerprint },
       }),
       this.prisma.passwordResetToken.updateMany({
         where: { userId, usedAt: null },

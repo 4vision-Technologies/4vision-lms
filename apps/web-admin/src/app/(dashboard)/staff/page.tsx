@@ -5,6 +5,10 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { readListCache, writeListCache } from "@/lib/list-cache";
+import {
+  accountStatusBadgeVariant,
+  accountStatusLabel,
+} from "@/lib/account-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSnackbar } from "@/components/ui/snackbar";
@@ -107,10 +111,11 @@ type StaffCache = {
 };
 
 function accountStatusBadge(status: string) {
-  const s = status.toUpperCase();
-  if (s === "ACTIVE") return <Badge variant="success">{status}</Badge>;
-  if (s === "INVITED" || s === "PENDING") return <Badge variant="warning">{status}</Badge>;
-  return <Badge variant="outline">{status}</Badge>;
+  return (
+    <Badge variant={accountStatusBadgeVariant(status)}>
+      {accountStatusLabel(status)}
+    </Badge>
+  );
 }
 
 function money(n: number) {

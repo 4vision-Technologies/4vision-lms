@@ -1,11 +1,11 @@
 import {
   IsArray,
-  IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   MinLength,
 } from "class-validator";
@@ -17,11 +17,18 @@ export class CreateUserDto {
   @MinLength(2)
   fullName!: string;
 
+  /** Official email / Gmail address (login username). */
   @IsEmail()
   email!: string;
 
   @IsEnum(AccountType)
   accountType!: AccountType;
+
+  /** Mobile number — required for admin-created accounts. */
+  @IsString()
+  @MinLength(5)
+  @MaxLength(30)
+  phone!: string;
 
   @IsOptional()
   @IsString()
@@ -37,10 +44,6 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsString()
-  phone?: string;
-
-  @IsOptional()
-  @IsString()
   track?: string;
 
   @IsOptional()
@@ -50,16 +53,6 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   batchId?: string;
-
-  /** If set, user becomes ACTIVE and can log in immediately. */
-  @IsOptional()
-  @IsString()
-  @MinLength(8)
-  password?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  sendInvitation?: boolean;
 
   /** Student: enroll into these courses on create. */
   @IsOptional()
@@ -207,6 +200,13 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   courseIds?: string[];
+}
+
+export class SendCredentialsDto {
+  /** Plaintext password generated during create/reset — verified against the hash. */
+  @IsString()
+  @MinLength(1)
+  password!: string;
 }
 
 export class ListUsersQueryDto {

@@ -16,6 +16,7 @@ export function connectAdminRealtime(opts: {
   onChatMessage?: (payload: Record<string, unknown>) => void;
   onLeaveUpdated?: (payload: Record<string, unknown>) => void;
   onProfileUpdated?: (payload: Record<string, unknown>) => void;
+  onUserUpdated?: (payload: Record<string, unknown>) => void;
 }): () => void {
   const origin = apiOrigin();
   if (!origin) return () => {};
@@ -66,6 +67,17 @@ export function connectAdminRealtime(opts: {
       );
     }
   });
+
+  const onUserEvent = (payload: Record<string, unknown>) => {
+    opts.onUserUpdated?.(payload);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("lms:user-updated", { detail: payload })
+      );
+    }
+  };
+  socket.on("user:updated", onUserEvent);
+  socket.on("user:created", onUserEvent);
 
   return () => {
     socket?.disconnect();

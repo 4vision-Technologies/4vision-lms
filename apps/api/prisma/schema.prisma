@@ -16,6 +16,7 @@ enum AccountType {
 
 enum AccountStatus {
   INVITED
+  EMAIL_SENT
   ACTIVE
   INACTIVE
 }
@@ -144,6 +145,8 @@ model User {
   fullName       String
   email          String        @unique
   passwordHash   String?
+  /** Peppered HMAC of the password — guarantees generated credentials are never reused. */
+  passwordFingerprint String?  @unique
   accountType    AccountType
   status         AccountStatus @default(INVITED)
   designation    String?
@@ -162,6 +165,9 @@ model User {
   createdUsers   User[]        @relation("UserCreatedBy")
   invitedAt      DateTime?
   activatedAt    DateTime?
+  /** Last time the official login credentials email was delivered. */
+  credentialsSentAt    DateTime?
+  credentialsEmailCount Int      @default(0)
   lastLoginAt    DateTime?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt

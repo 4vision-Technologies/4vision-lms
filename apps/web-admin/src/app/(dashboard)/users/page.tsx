@@ -3,10 +3,18 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Users } from "lucide-react";
+import { ShieldCheck, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { roleLabel } from "@/lib/roles";
+import {
+  accountStatusBadgeVariant,
+  accountStatusLabel,
+} from "@/lib/account-status";
 import { cn } from "@/lib/utils";
+import {
+  CredentialsModal,
+  type CredentialView,
+} from "@/components/credentials-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +56,7 @@ type UserRow = {
   pendingEnrollmentRequests?: number;
 };
 
-const ACCOUNT_TYPES = ["STUDENT", "INTERN", "STAFF"] as const;
+const ACCOUNT_TYPES = ["STUDENT", "STAFF", "INTERN"] as const;
 
 const PAYMENT_TYPES = ["MONTHLY", "TWO_INSTALLMENTS", "CUSTOM"] as const;
 
@@ -61,7 +69,6 @@ type CourseOption = {
 const emptyForm = {
   fullName: "",
   email: "",
-  password: "",
   accountType: "STUDENT" as (typeof ACCOUNT_TYPES)[number],
   track: "",
   phone: "",
@@ -159,7 +166,11 @@ function UsersPageInner() {
   const [studentFee, setStudentFee] = useState(emptyStudentFee);
   const [courseOptions, setCourseOptions] = useState<CourseOption[]>([]);
   const [batchOptions, setBatchOptions] = useState<BatchOption[]>([]);
-  const [showPassword, setShowPassword] = useState(false);
+  const [createdCreds, setCreatedCreds] = useState<CredentialView | null>(null);
+  const [credsOpen, setCredsOpen] = useState(false);
+  const [credsSending, setCredsSending] = useState(false);
+  const [credsSentAt, setCredsSentAt] = useState<string | null>(null);
+  const [credsError, setCredsError] = useState<string | null>(null);
   const [q, setQ] = useState(qFromUrl);
   const [roleTab, setRoleTab] = useState<RoleTab>("ALL");
   const [courseTab, setCourseTab] = useState("all");
@@ -220,6 +231,14 @@ function UsersPageInner() {
     };
     window.addEventListener("lms:profile-updated", onProfile);
     return () => window.removeEventListener("lms:profile-updated", onProfile);
+  }, [load]);
+
+  useEffect(() => {
+    const onUserUpdated = () => {
+      void load();
+    };
+    window.addEventListener("lms:user-updated", onUserUpdated);
+    return () => window.removeEventListener("lms:user-updated", onUserUpdated);
   }, [load]);
 
   useEffect(() => {
@@ -305,7 +324,6 @@ function UsersPageInner() {
   function resetForm() {
     setForm(emptyForm);
     setStudentFee(emptyStudentFee);
-    setShowPassword(false);
   }
 
   function toggleCourseId(id: string) {
@@ -334,9 +352,7 @@ function UsersPageInner() {
         email: form.email.trim(),
         accountType: form.accountType,
         track: form.track.trim() || undefined,
-        phone: form.phone.trim() || undefined,
-        password: form.password.trim() || undefined,
-        sendInvitation: !form.password.trim(),
+        phone: form.phone.trim(),
       };
       if (form.accountType === "STUDENT") {
         if (form.batchId.trim()) body.batchId = form.batchId.trim();
@@ -362,12 +378,19 @@ function UsersPageInner() {
           body.feeStartDate = studentFee.feeStartDate.trim();
         if (feeDueDay !== undefined) body.feeDueDay = feeDueDay;
       }
-      await api("/users", {
-        method: "POST",
-        body: JSON.stringify(body),
-      });
+      const res = await api<{ user: UserRow; credentials: CredentialView }>(
+        "/users",
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+        }
+      );
       resetForm();
-      show("User created");
+      setCreatedCreds(res.credentials);
+      setCredsSentAt(null);
+      setCredsError(null);
+      setCredsOpen(true);
+      show("User account created — review the credentials before sending");
       await load();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not save user";
@@ -375,6 +398,39 @@ function UsersPageInner() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function sendCreatedCredentials() {
+    if (!createdCreds) return;
+    setCredsSending(true);
+    setCredsError(null);
+    try {
+      const res = await api<{ ok: boolean; sentAt: string; status: string }>(
+        `/users/${createdCreds.userId}/send-credentials`,
+        {
+          method: "POST",
+          body: JSON.stringify({ password: createdCreds.password }),
+        }
+      );
+      setCredsSentAt(res.sentAt);
+      show(`Login credentials sent to ${createdCreds.email}`);
+      await load();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not send credentials email";
+      setCredsError(msg);
+      show(msg, "error");
+    } finally {
+      setCredsSending(false);
+    }
+  }
+
+  function closeCredsModal() {
+    if (credsSending) return;
+    setCredsOpen(false);
+    setCreatedCreds(null);
+    setCredsSentAt(null);
+    setCredsError(null);
   }
 
   return (
@@ -423,9 +479,10 @@ function UsersPageInner() {
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="font-semibold">Add new user</h3>
+            <h3 className="font-semibold">Create user</h3>
             <p className="text-sm text-slate-500">
-              Empty form: enter the new person&apos;s details only
+              Enter the new person&apos;s details — login credentials are
+              generated automatically
             </p>
           </div>
           <Button
@@ -436,6 +493,26 @@ function UsersPageInner() {
           >
             Clear form
           </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            Quick create
+          </span>
+          <button
+            type="button"
+            onClick={() => setField("accountType", "STUDENT")}
+            className={tabChip(form.accountType === "STUDENT")}
+          >
+            Create Student
+          </button>
+          <button
+            type="button"
+            onClick={() => setField("accountType", "STAFF")}
+            className={tabChip(form.accountType === "STAFF")}
+          >
+            Create Teacher
+          </button>
         </div>
 
         {/* Honeypot-style decoys so browsers don't dump admin login here */}
@@ -473,21 +550,36 @@ function UsersPageInner() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="new-user-email">Email</Label>
+            <Label htmlFor="new-user-email">Official Gmail address</Label>
             <Input
               id="new-user-email"
               name="new-user-email"
               type="email"
               value={form.email}
               onChange={(e) => setField("email", e.target.value)}
-              placeholder="name@4visiontechnologies.com"
+              placeholder="name@gmail.com"
               required
               autoComplete="off"
               inputMode="email"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="new-user-type">Account type</Label>
+            <Label htmlFor="new-user-phone">Mobile number</Label>
+            <Input
+              id="new-user-phone"
+              name="new-user-phone"
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setField("phone", e.target.value)}
+              placeholder="03xx-xxxxxxx"
+              required
+              minLength={5}
+              maxLength={30}
+              autoComplete="off"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="new-user-type">User type</Label>
             <select
               id="new-user-type"
               name="new-user-account-type"
@@ -507,36 +599,7 @@ function UsersPageInner() {
               ))}
             </select>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="new-user-password">
-              Password{" "}
-              <span className="font-normal text-slate-400">(optional)</span>
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                id="new-user-password"
-                name="new-user-password"
-                type={showPassword ? "text" : "password"}
-                value={form.password}
-                onChange={(e) => setField("password", e.target.value)}
-                minLength={8}
-                placeholder="Leave blank to send invite"
-                autoComplete="new-password"
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setShowPassword((v) => !v)}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </Button>
-            </div>
-            <p className="text-xs text-slate-500">
-              Blank = invitation email. Set password (min 8) for instant login — backend stores it as the login password.
-            </p>
-          </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="new-user-track">
               Track <span className="font-normal text-slate-400">(optional)</span>
             </Label>
@@ -549,20 +612,16 @@ function UsersPageInner() {
               autoComplete="off"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="new-user-phone">
-              Phone <span className="font-normal text-slate-400">(optional)</span>
-            </Label>
-            <Input
-              id="new-user-phone"
-              name="new-user-phone"
-              type="tel"
-              value={form.phone}
-              onChange={(e) => setField("phone", e.target.value)}
-              placeholder="03xx-xxxxxxx"
-              autoComplete="off"
-            />
-          </div>
+        </div>
+
+        <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 text-xs text-blue-800">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            A unique secure password (starting with{" "}
+            <code className="font-mono">F4vision_</code>) is generated
+            automatically when the account is created. You will review it before
+            sending the official login credentials email.
+          </p>
         </div>
 
         {form.accountType === "STUDENT" ? (
@@ -752,7 +811,7 @@ function UsersPageInner() {
 
         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
           <Button type="submit" disabled={saving}>
-            {saving ? "Creating…" : "Create user"}
+            {saving ? "Creating…" : "Create User"}
           </Button>
           <Button
             type="button"
@@ -937,7 +996,9 @@ function UsersPageInner() {
                       )}
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge variant="outline">{u.status}</Badge>
+                      <Badge variant={accountStatusBadgeVariant(u.status)}>
+                        {accountStatusLabel(u.status)}
+                      </Badge>
                     </td>
                   </tr>
                 );
@@ -956,6 +1017,19 @@ function UsersPageInner() {
           </table>
         </div>
       </div>
+
+      <CredentialsModal
+        open={credsOpen}
+        credentials={createdCreds}
+        title="User Account Created Successfully"
+        subtitle="Review the credentials below, then send them to the user’s Gmail address."
+        sentAt={credsSentAt}
+        sendError={credsError}
+        sending={credsSending}
+        allowSend
+        onSend={() => void sendCreatedCredentials()}
+        onClose={closeCredsModal}
+      />
     </div>
   );
 }

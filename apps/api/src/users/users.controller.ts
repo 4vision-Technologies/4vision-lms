@@ -13,7 +13,7 @@ import { AuthUser, CurrentUser } from "../common/decorators/current-user.decorat
 import { Roles } from "../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
-import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from "./users.dto";
+import { CreateUserDto, ListUsersQueryDto, SendCredentialsDto, UpdateUserDto } from "./users.dto";
 import { UsersService } from "./users.service";
 
 @Controller("users")
@@ -97,6 +97,31 @@ export class UsersController {
     @CurrentUser() actor: AuthUser
   ) {
     return this.users.generateTemporaryPassword(id, actor.sub);
+  }
+
+  /** Admin: email the generated credentials after reviewing them in the create modal. */
+  @Post(":id/send-credentials")
+  @Roles("SUPER_ADMIN", "STAFF")
+  sendCredentials(
+    @Param("id") id: string,
+    @Body() dto: SendCredentialsDto,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.users.sendLoginCredentials(id, dto.password, actor.sub);
+  }
+
+  /** Admin: resend fresh login credentials (new unique password, emailed). */
+  @Post(":id/resend-credentials")
+  @Roles("SUPER_ADMIN", "STAFF")
+  resendCredentials(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
+    return this.users.resendCredentials(id, actor.sub);
+  }
+
+  /** Admin: reset password to a new unique F4vision_ credential (shown once + emailed). */
+  @Post(":id/reset-password")
+  @Roles("SUPER_ADMIN", "STAFF")
+  resetPassword(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
+    return this.users.resetCredentials(id, actor.sub);
   }
 
   /** Admin hard-delete — wipes all of that user's data. */

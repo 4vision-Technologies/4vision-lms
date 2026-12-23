@@ -3,6 +3,9 @@ import { ConfigService } from "@nestjs/config";
 import * as nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
 
+const LMS_NAME = "4VISION TECHNOLOGIES LMS";
+const COMPANY_NAME = "4VISION TECHNOLOGIES";
+
 export type InviteMailInput = {
   fullName: string;
   email: string;
@@ -10,31 +13,75 @@ export type InviteMailInput = {
   invitationLink: string;
 };
 
+export type LoginCredentialsMailInput = {
+  fullName: string;
+  email: string;
+  password: string;
+  accountType: string;
+  loginUrl: string;
+};
+
+type MailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+};
+
 @Injectable()
 export class MailService {
   private readonly log = new Logger(MailService.name);
-  private transporter: Transporter | null = null;
+  private readonly transporter: Transporter | null = null;
+  private readonly resendApiKey: string | null = null;
 
   constructor(private readonly config: ConfigService) {
-    const host = this.config.get<string>("SMTP_HOST");
+    const host = this.config.get<string>("SMTP_HOST")?.trim();
+    const port = Number(this.config.get("SMTP_PORT") ?? 587);
+    const secureSetting = this.config
+      .get<string>("SMTP_SECURE")
+      ?.trim()
+      .toLowerCase();
+    const smtpUser = this.config.get<string>("SMTP_USER")?.trim();
+    const smtpPass = this.config.get<string>("SMTP_PASS");
+
     if (host) {
+      const secure =
+        secureSetting !== undefined && secureSetting !== ""
+          ? secureSetting === "true" || secureSetting === "1"
+          : port === 465;
       this.transporter = nodemailer.createTransport({
         host,
-        port: Number(this.config.get("SMTP_PORT") ?? 587),
-        secure: false,
-        auth: {
-          user: this.config.get<string>("SMTP_USER") || undefined,
-          pass: this.config.get<string>("SMTP_PASS") || undefined,
-        },
+        port,
+        secure,
+        // Port 587 uses STARTTLS (required by Gmail / Workspace / Hostinger).
+        requireTLS: !secure && port === 587 ? true : undefined,
+        auth: smtpUser || smtpPass ? { user: smtpUser, pass: smtpPass } : undefined,
+        connectionTimeout: 15_000,
+        greetingTimeout: 15_000,
+        socketTimeout: 30_000,
       });
     }
+
+    const resendKey = this.config.get<string>("RESEND_API_KEY")?.trim();
+    this.resendApiKey = resendKey ? resendKey : null;
+  }
+
+  /** Which delivery provider is currently configured. */
+  provider(): "smtp" | "resend" | "none" {
+    if (this.transporter) return "smtp";
+    if (this.resendApiKey) return "resend";
+    return "none";
+  }
+
+  isConfigured(): boolean {
+    return this.provider() !== "none";
   }
 
   private fromHeader(): { name: string; email: string } {
     return {
-      name: this.config.get<string>("MAIL_FROM_NAME") ?? "4VISION TECHNOLOGIES",
+      name: this.config.get<string>("MAIL_FROM_NAME")?.trim() || COMPANY_NAME,
       email:
-        this.config.get<string>("MAIL_FROM_EMAIL") ??
+        this.config.get<string>("MAIL_FROM_EMAIL")?.trim() ||
         "noreply@4visiontechnologies.com",
     };
   }
@@ -45,6 +92,21 @@ export class MailService {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  private roleLabel(accountType: string): string {
+    switch ((accountType || "").toUpperCase()) {
+      case "STUDENT":
+        return "Student";
+      case "STAFF":
+        return "Teacher";
+      case "INTERN":
+        return "Intern";
+      case "SUPER_ADMIN":
+        return "Super Admin";
+      default:
+        return accountType || "User";
+    }
   }
 
   /** Shared 4VISION TECHNOLOGIES branded layout (inline CSS for Gmail). */
@@ -72,10 +134,10 @@ export class MailService {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td width="48" valign="middle">
-                    <div style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;color:#2563EB;font-weight:800;font-size:16px;line-height:44px;text-align:center;">CT</div>
+                    <div style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;color:#2563EB;font-weight:800;font-size:15px;line-height:44px;text-align:center;">4V</div>
                   </td>
                   <td valign="middle" style="padding-left:12px;">
-                    <div style="color:#FFFFFF;font-size:18px;font-weight:700;letter-spacing:-0.2px;">4VISION TECHNOLOGIES</div>
+                    <div style="color:#FFFFFF;font-size:18px;font-weight:700;letter-spacing:-0.2px;">${COMPANY_NAME}</div>
                     <div style="color:#BFDBFE;font-size:12px;font-weight:500;margin-top:2px;">Learning Management System</div>
                   </td>
                 </tr>
@@ -91,15 +153,15 @@ export class MailService {
           <tr>
             <td style="padding:8px 28px 28px;">
               <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;">
-                This message was sent by 4VISION TECHNOLOGIES.<br/>
-                If you did not expect it, you can safely ignore this email.
+                This message was sent by ${COMPANY_NAME}.<br/>
+                If you did not expect it, please contact your administrator.
               </p>
             </td>
           </tr>
           <tr>
             <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:16px 28px;text-align:center;">
               <p style="margin:0;font-size:11px;color:#94A3B8;">
-                © ${year} 4VISION TECHNOLOGIES · Official LMS notification
+                © ${year} ${COMPANY_NAME} · Official LMS notification
               </p>
             </td>
           </tr>
@@ -109,6 +171,59 @@ export class MailService {
   </table>
 </body>
 </html>`;
+  }
+
+  /** Single delivery path: SMTP first, then Resend API. Throws on failure. */
+  private async deliver(message: MailMessage): Promise<void> {
+    const from = this.fromHeader();
+
+    if (this.transporter) {
+      await this.transporter.sendMail({
+        from: `"${from.name}" <${from.email}>`,
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      });
+      this.log.log(`Email sent via SMTP to ${message.to}`);
+      return;
+    }
+
+    if (this.resendApiKey) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.resendApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: `${from.name} <${from.email}>`,
+          to: [message.to],
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+        }),
+      });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const data = (await res.json()) as {
+            message?: string;
+            error?: string;
+          };
+          detail = data.message || data.error || detail;
+        } catch {
+          /* keep HTTP status */
+        }
+        throw new Error(`Resend email delivery failed: ${detail}`);
+      }
+      this.log.log(`Email sent via Resend to ${message.to}`);
+      return;
+    }
+
+    throw new Error(
+      "Email service is not configured on the server. Set SMTP_HOST/SMTP_USER/SMTP_PASS (or RESEND_API_KEY) and restart the API."
+    );
   }
 
   private subjectFor(accountType: string): string {
@@ -125,12 +240,11 @@ export class MailService {
   }
 
   private bodyFor(input: InviteMailInput): string {
-    const typeLabel =
-      input.accountType.charAt(0) + input.accountType.slice(1).toLowerCase();
+    const typeLabel = this.roleLabel(input.accountType);
     return [
       `Hello ${input.fullName},`,
       "",
-      `Your ${typeLabel} account has been created on 4VISION TECHNOLOGIES LMS.`,
+      `Your ${typeLabel} account has been created on ${LMS_NAME}.`,
       "",
       `Name: ${input.fullName}`,
       `Email: ${input.email}`,
@@ -142,26 +256,39 @@ export class MailService {
       "This link expires in 24 hours.",
       "",
       "Best Regards,",
-      "4VISION TECHNOLOGIES Team",
+      `${COMPANY_NAME} Team`,
     ].join("\n");
   }
 
   async sendInvitation(input: InviteMailInput): Promise<void> {
-    const from = this.fromHeader();
     const subject = this.subjectFor(input.accountType);
     const text = this.bodyFor(input);
-
-    if (!this.transporter) {
-      this.log.log(`[dev mail] To: ${input.email}\nSubject: ${subject}\n${text}`);
-      return;
-    }
-
-    await this.transporter.sendMail({
-      from: `"${from.name}" <${from.email}>`,
-      to: input.email,
-      subject,
-      text,
+    const html = this.brandShell({
+      preheader: `Your ${LMS_NAME} account is ready`,
+      title: "Welcome to 4VISION TECHNOLOGIES LMS",
+      bodyHtml: `
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#334155;">
+          Hello <strong>${this.escapeHtml(input.fullName)}</strong>,
+        </p>
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#334155;">
+          Your ${this.escapeHtml(this.roleLabel(input.accountType))} account has been created on <strong>${LMS_NAME}</strong>.
+          Set up your password using the secure link below.
+        </p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
+          <tr>
+            <td align="center">
+              <a href="${this.escapeHtml(input.invitationLink)}" style="display:inline-block;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px;">
+                Set up password
+              </a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;word-break:break-all;">
+          Or open: ${this.escapeHtml(input.invitationLink)}
+        </p>
+      `,
     });
+    await this.deliver({ to: input.email, subject, text, html });
   }
 
   async sendTemporaryPassword(input: {
@@ -169,7 +296,6 @@ export class MailService {
     fullName: string;
     temporaryPassword: string;
   }): Promise<void> {
-    const from = this.fromHeader();
     const subject = "Your temporary 4VISION TECHNOLOGIES LMS password";
     const text = [
       `Hello ${input.fullName},`,
@@ -181,7 +307,7 @@ export class MailService {
       "Sign in with this password, then change it from Profile → Change password.",
       "If you did not expect this email, contact your administrator.",
       "",
-      "4VISION TECHNOLOGIES",
+      COMPANY_NAME,
     ].join("\n");
 
     const html = this.brandShell({
@@ -192,7 +318,7 @@ export class MailService {
           Hello <strong>${this.escapeHtml(input.fullName)}</strong>,
         </p>
         <p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#334155;">
-          An administrator generated a temporary password for your 4VISION TECHNOLOGIES LMS account.
+          An administrator generated a temporary password for your ${LMS_NAME} account.
         </p>
         <div style="margin:0 0 18px;padding:16px 18px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;text-align:center;">
           <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2563EB;margin-bottom:8px;">Temporary password</div>
@@ -203,19 +329,120 @@ export class MailService {
         </p>
       `,
     });
+    await this.deliver({ to: input.to, subject, text, html });
+  }
 
-    if (!this.transporter) {
-      this.log.log(`[dev mail] To: ${input.to}\nSubject: ${subject}\n${text}`);
-      return;
-    }
+  /**
+   * Official admin-issued login credentials email (responsive HTML + plain text).
+   */
+  async sendLoginCredentials(input: LoginCredentialsMailInput): Promise<void> {
+    const fullName = input.fullName.trim();
+    const email = input.email.trim();
+    const typeLabel = this.roleLabel(input.accountType);
+    const loginUrl = input.loginUrl.trim();
+    const subject = `Your Official LMS Login Credentials – Welcome to ${LMS_NAME}`;
 
-    await this.transporter.sendMail({
-      from: `"${from.name}" <${from.email}>`,
-      to: input.to,
-      subject,
-      text,
-      html,
+    const text = [
+      `Hello ${fullName},`,
+      "",
+      `Welcome to ${LMS_NAME}!`,
+      "",
+      "Your account has been successfully created by our administration team.",
+      "",
+      "Here are your official login credentials:",
+      "",
+      "Account Details",
+      `- Name: ${fullName}`,
+      `- Email / Username: ${email}`,
+      `- Password: ${input.password}`,
+      `- Account Type: ${typeLabel}`,
+      "",
+      "Login to Your LMS",
+      loginUrl,
+      "",
+      "Please keep your login credentials secure and do not share your password with anyone.",
+      "",
+      "Best Regards,",
+      "LMS Administration Team",
+      COMPANY_NAME,
+    ].join("\n");
+
+    const row = (
+      label: string,
+      valueHtml: string,
+      opts?: { highlight?: boolean }
+    ) => `
+      <tr>
+        <td style="padding:10px 14px;border-top:1px solid #E2E8F0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#64748B;width:38%;vertical-align:top;">
+          ${this.escapeHtml(label)}
+        </td>
+        <td style="padding:10px 14px;border-top:1px solid #E2E8F0;font-size:15px;color:#0F172A;vertical-align:top;${opts?.highlight ? "background:#EFF6FF;" : ""}">
+          ${valueHtml}
+        </td>
+      </tr>`;
+
+    const html = this.brandShell({
+      preheader: "Your official LMS login credentials are inside — keep them secure",
+      title: "Your Official LMS Login Credentials",
+      bodyHtml: `
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#334155;">
+          Hello <strong>${this.escapeHtml(fullName)}</strong>,
+        </p>
+        <p style="margin:0 0 10px;font-size:16px;line-height:1.5;font-weight:700;color:#1E3A8A;">
+          Welcome to ${LMS_NAME}!
+        </p>
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#334155;">
+          Your account has been successfully created by our administration team.
+        </p>
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#334155;">
+          Here are your official login credentials:
+        </p>
+
+        <div style="margin:0 0 22px;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+          <div style="padding:12px 14px;background:#F8FAFC;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#334155;">
+            Account Details
+          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+            ${row("Name", `<strong>${this.escapeHtml(fullName)}</strong>`)}
+            ${row("Email / Username", `<span style="word-break:break-all;">${this.escapeHtml(email)}</span>`)}
+            ${row(
+              "Password",
+              `<span style="display:inline-block;padding:4px 10px;border-radius:8px;background:#DBEAFE;color:#1E3A8A;font-size:17px;font-weight:800;letter-spacing:0.06em;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">${this.escapeHtml(input.password)}</span>`,
+              { highlight: true }
+            )}
+            ${row("Account Type", `<strong>${this.escapeHtml(typeLabel)}</strong>`)}
+          </table>
+        </div>
+
+        <p style="margin:0 0 10px;font-size:15px;line-height:1.55;font-weight:700;color:#0F172A;">
+          Login to Your LMS
+        </p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;">
+          <tr>
+            <td align="center">
+              <a href="${this.escapeHtml(loginUrl)}" target="_blank" rel="noopener" style="display:inline-block;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:800;font-size:15px;padding:14px 34px;border-radius:10px;">
+                Login Now
+              </a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0 0 20px;font-size:13px;line-height:1.55;color:#475569;word-break:break-all;">
+          Login URL: <a href="${this.escapeHtml(loginUrl)}" target="_blank" rel="noopener" style="color:#2563EB;text-decoration:underline;">${this.escapeHtml(loginUrl)}</a>
+        </p>
+
+        <p style="margin:0 0 20px;padding:12px 14px;background:#FEF3C7;border:1px solid #FDE68A;border-radius:10px;font-size:13px;line-height:1.55;color:#92400E;">
+          Please keep your login credentials secure and do not share your password with anyone.
+        </p>
+
+        <p style="margin:0;font-size:14px;line-height:1.6;color:#334155;">
+          Best Regards,<br/>
+          <strong>LMS Administration Team</strong><br/>
+          ${COMPANY_NAME}
+        </p>
+      `,
     });
+
+    await this.deliver({ to: email, subject, text, html });
   }
 
   async sendPasswordReset(input: {
@@ -225,7 +452,6 @@ export class MailService {
     resetLink: string;
     expiresHours?: number;
   }): Promise<void> {
-    const from = this.fromHeader();
     const hours = input.expiresHours ?? 2;
     const hoursLabel = `${hours} hour${hours === 1 ? "" : "s"}`;
     const subject = "4VISION TECHNOLOGIES LMS — Password reset code";
@@ -281,17 +507,6 @@ export class MailService {
       `,
     });
 
-    if (!this.transporter) {
-      this.log.log(`[dev mail] To: ${input.email}\nSubject: ${subject}\n${text}`);
-      return;
-    }
-
-    await this.transporter.sendMail({
-      from: `"${from.name}" <${from.email}>`,
-      to: input.email,
-      subject,
-      text,
-      html,
-    });
+    await this.deliver({ to: input.email, subject, text, html });
   }
 }
