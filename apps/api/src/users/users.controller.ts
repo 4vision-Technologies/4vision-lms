@@ -68,13 +68,13 @@ export class UsersController {
   }
 
   @Post()
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   create(@Body() dto: CreateUserDto, @CurrentUser() actor: AuthUser) {
     return this.users.create(dto, actor.sub);
   }
 
   @Patch(":id")
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   update(
     @Param("id") id: string,
     @Body() dto: UpdateUserDto,
@@ -84,14 +84,14 @@ export class UsersController {
   }
 
   @Post(":id/resend-invitation")
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   resend(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
     return this.users.resendInvitation(id, actor.sub);
   }
 
   /** Admin: generate a one-time temporary password (returned once, never stored). */
   @Post(":id/temporary-password")
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   temporaryPassword(
     @Param("id") id: string,
     @CurrentUser() actor: AuthUser
@@ -101,7 +101,7 @@ export class UsersController {
 
   /** Admin: email the generated credentials after reviewing them in the create modal. */
   @Post(":id/send-credentials")
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   sendCredentials(
     @Param("id") id: string,
     @Body() dto: SendCredentialsDto,
@@ -112,14 +112,14 @@ export class UsersController {
 
   /** Admin: resend fresh login credentials (new unique password, emailed). */
   @Post(":id/resend-credentials")
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   resendCredentials(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
     return this.users.resendCredentials(id, actor.sub);
   }
 
   /** Admin: reset password to a new unique F4vision_ credential (shown once + emailed). */
   @Post(":id/reset-password")
-  @Roles("SUPER_ADMIN", "STAFF")
+  @Roles("SUPER_ADMIN")
   resetPassword(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
     return this.users.resetCredentials(id, actor.sub);
   }
