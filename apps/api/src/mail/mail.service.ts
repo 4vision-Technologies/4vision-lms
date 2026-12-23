@@ -350,7 +350,7 @@ export class MailService {
       "",
       `Temporary password: ${input.temporaryPassword}`,
       "",
-      "Sign in with this password, then change it from Profile → Change password.",
+      "Sign in with this password. If you need a new password, please contact your administrator.",
       "If you did not expect this email, contact your administrator.",
       "",
       COMPANY_NAME,
@@ -371,7 +371,7 @@ export class MailService {
           <div style="font-size:22px;font-weight:800;letter-spacing:0.12em;color:#1E3A8A;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">${this.escapeHtml(input.temporaryPassword)}</div>
         </div>
         <p style="margin:0;font-size:14px;line-height:1.55;color:#64748B;">
-          Sign in with this password, then update it from <strong>Profile → Change password</strong>.
+          Sign in with this password. If you need a new password, please contact your administrator.
         </p>
       `,
     });

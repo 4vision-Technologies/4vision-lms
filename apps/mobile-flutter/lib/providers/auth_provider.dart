@@ -27,6 +27,7 @@ class AuthProvider extends ChangeNotifier {
   LoginRole get loginRole => _loginRole;
   String? get error => _error;
   String? get avatarPath => _avatarPath;
+
   /// Local file or server data-URL — use for CircleAvatar.backgroundImage.
   ImageProvider? get avatarImage {
     if (_avatarPath != null && File(_avatarPath!).existsSync()) {
@@ -52,7 +53,9 @@ class AuthProvider extends ChangeNotifier {
   bool get isStudent => _user?.isStudent ?? false;
   bool get isTeacher => isStaff;
   bool get asTeacher => _loginRole == LoginRole.staff;
-  String get trackLabel => _user?.track ?? 'Unassigned track';
+  String get trackLabel => _user?.track?.trim().isNotEmpty == true
+      ? _user!.track!.trim()
+      : 'Unassigned track';
   bool get hydrated => _hydrated;
 
   static const _kToken = 'lms_access_token';

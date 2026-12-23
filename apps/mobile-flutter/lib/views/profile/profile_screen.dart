@@ -32,7 +32,6 @@ import '../leave/leave_screen.dart';
 import '../quizzes/quizzes_screen.dart';
 import '../report/report_screen.dart';
 import '../../providers/leave_provider.dart';
-import 'change_password_screen.dart';
 
 /// Profile — AppColors only, consistent spacing & alignment with Home.
 class ProfileScreen extends StatelessWidget {
@@ -458,7 +457,9 @@ class ProfileScreen extends StatelessWidget {
                   _infoRow(
                     icon: CupertinoIcons.person_3_fill,
                     label: 'Batch',
-                    value: (courses.reportBatch ?? batch),
+                    value: courses.reportBatch?.trim().isNotEmpty == true
+                        ? courses.reportBatch!
+                        : batch,
                   ),
                   const _RowDivider(),
                   _infoRow(
@@ -467,16 +468,18 @@ class ProfileScreen extends StatelessWidget {
                     value: courses.continueCourse?.title ??
                         (courses.enrolledCourses.isNotEmpty
                             ? courses.enrolledCourses.first.title
-                            : '—'),
+                            : 'Not assigned yet'),
                   ),
                   const _RowDivider(),
                   _infoRow(
                     icon: CupertinoIcons.person_crop_rectangle,
                     label: 'Instructor',
-                    value: courses.continueCourse?.instructorName?.trim().isNotEmpty ==
+                    value: courses.continueCourse?.instructorName
+                                ?.trim()
+                                .isNotEmpty ==
                             true
                         ? courses.continueCourse!.instructorName!
-                        : '—',
+                        : 'Not assigned yet',
                   ),
                   const _RowDivider(),
                   _infoRow(
@@ -491,7 +494,7 @@ class ProfileScreen extends StatelessWidget {
                     label: 'Admission',
                     value: () {
                       final raw = courses.reportCreatedAt;
-                      if (raw == null || raw.isEmpty) return '—';
+                      if (raw == null || raw.isEmpty) return 'Not set';
                       final d = DateTime.tryParse(raw);
                       if (d == null) {
                         return raw.length >= 10 ? raw.substring(0, 10) : raw;
@@ -705,60 +708,6 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
 
-          // —— Security ——
-          const SizedBox(height: 24),
-          const _SectionLabel('SECURITY'),
-          const SizedBox(height: 10),
-          Material(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () {
-                Navigator.of(context).push(
-                  AppMotion.fadeSlide(const ChangePasswordScreen()),
-                );
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.line),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(CupertinoIcons.lock_rotation, color: AppColors.blue),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Change password',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Update with your current password',
-                            style: TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
           // —— Account details ——
           const SizedBox(height: 24),
           const _SectionLabel('ACCOUNT'),
@@ -781,7 +730,9 @@ class ProfileScreen extends StatelessWidget {
                   _infoRow(
                     icon: CupertinoIcons.phone_fill,
                     label: 'Phone',
-                    value: (courses.reportPhone ?? auth.user?.phone)?.trim().isNotEmpty ==
+                    value: (courses.reportPhone ?? auth.user?.phone)
+                                ?.trim()
+                                .isNotEmpty ==
                             true
                         ? (courses.reportPhone ?? auth.user!.phone!)
                         : 'Not set',
@@ -834,89 +785,89 @@ class ProfileScreen extends StatelessWidget {
           ...() {
             final links = _supportLinks(context, auth);
             return links.asMap().entries.map((entry) {
-            final item = entry.value;
-            final isLast = entry.key == links.length - 1;
-            final isChat = item.$1.toLowerCase().contains('chat');
-            return Column(
-              children: [
-                InkWell(
-                  onTap: () {
-                    if (isChat) {
-                      unawaited(
-                        context
-                            .read<NotificationProvider>()
-                            .markTypesRead(const ['CHAT']),
-                      );
-                    }
-                    item.$4();
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.softBlue,
-                            borderRadius: BorderRadius.circular(12),
+              final item = entry.value;
+              final isLast = entry.key == links.length - 1;
+              final isChat = item.$1.toLowerCase().contains('chat');
+              return Column(
+                children: [
+                  InkWell(
+                    onTap: () {
+                      if (isChat) {
+                        unawaited(
+                          context
+                              .read<NotificationProvider>()
+                              .markTypesRead(const ['CHAT']),
+                        );
+                      }
+                      item.$4();
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.softBlue,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              item.$3,
+                              color: AppColors.blueDark,
+                              size: 20,
+                            ),
                           ),
-                          child: Icon(
-                            item.$3,
-                            color: AppColors.blueDark,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.$1,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                  color: AppColors.ink,
-                                  height: 1.25,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.$1,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                    color: AppColors.ink,
+                                    height: 1.25,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                item.$2,
-                                style: const TextStyle(
-                                  color: AppColors.muted,
-                                  fontSize: 12.5,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w500,
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.$2,
+                                  style: const TextStyle(
+                                    color: AppColors.muted,
+                                    fontSize: 12.5,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        if (isChat) UnreadCountBadge(count: chatUnread),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          CupertinoIcons.chevron_forward,
-                          color: AppColors.muted,
-                          size: 16,
-                        ),
-                      ],
+                          if (isChat) UnreadCountBadge(count: chatUnread),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            CupertinoIcons.chevron_forward,
+                            color: AppColors.muted,
+                            size: 16,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                if (!isLast)
-                  const Divider(
-                    height: 1,
-                    thickness: 0.5,
-                    color: AppColors.line,
-                  ),
-              ],
-            );
-          });
+                  if (!isLast)
+                    const Divider(
+                      height: 1,
+                      thickness: 0.5,
+                      color: AppColors.line,
+                    ),
+                ],
+              );
+            });
           }(),
 
           const SizedBox(height: 28),
@@ -990,9 +941,8 @@ class ProfileScreen extends StatelessWidget {
     bool danger = false,
   }) {
     final accent = danger ? AppColors.danger : AppColors.blueDark;
-    final tint = danger
-        ? AppColors.danger.withValues(alpha: 0.08)
-        : AppColors.softBlue;
+    final tint =
+        danger ? AppColors.danger.withValues(alpha: 0.08) : AppColors.softBlue;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),

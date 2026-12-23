@@ -94,12 +94,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   String _fmtDate(String? iso) {
-    if (iso == null || iso.isEmpty) return '—';
+    if (iso == null || iso.isEmpty) return '';
     final d = DateTime.tryParse(iso);
     if (d == null) return iso.length >= 10 ? iso.substring(0, 10) : iso;
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
@@ -510,10 +520,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         borderRadius:
                                             BorderRadius.circular(100),
                                         child: LinearProgressIndicator(
-                                          value: (continueCourse
-                                                      .progressPercent /
-                                                  100)
-                                              .clamp(0.0, 1.0),
+                                          value:
+                                              (continueCourse.progressPercent /
+                                                      100)
+                                                  .clamp(0.0, 1.0),
                                           minHeight: 4,
                                           backgroundColor: Colors.white
                                               .withValues(alpha: 0.7),
@@ -585,9 +595,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           value: isIntern
                               ? todayHours
                               : (pending > 0 ? '$pending' : '$inProgress'),
-                          badge: isIntern
-                              ? 0
-                              : (pending > 0 ? taskUnread : 0),
+                          badge: isIntern ? 0 : (pending > 0 ? taskUnread : 0),
                           onTap: () => context.read<UiProvider>().setNavIndex(
                                 isIntern ? 2 : 1,
                               ),
@@ -610,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         _pastelStat(
                           icon: CupertinoIcons.person_3_fill,
                           label: 'Batch',
-                          value: batch.isNotEmpty ? batch : '—',
+                          value: batch.isNotEmpty ? batch : 'Not set',
                           onTap: () =>
                               context.read<UiProvider>().setNavIndex(4),
                         ),
@@ -663,7 +671,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 isIntern
                                     ? 'Office hours today $todayHours · Total $totalHours'
                                     : 'Attendance ${attendancePct.toStringAsFixed(0)}%'
-                                        '${admission != '—' ? ' · Joined $admission' : ''}',
+                                        '${admission.isNotEmpty ? ' · Joined $admission' : ''}',
                                 style: const TextStyle(
                                   color: AppColors.muted,
                                   fontSize: 11,
@@ -722,8 +730,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: courses.categoryNames.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 8),
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
                           itemBuilder: (context, index) {
                             final name = courses.categoryNames[index];
                             final selected = courses.selectedCategory == name;
@@ -739,8 +746,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   color: selected ? _navy : Colors.white,
                                   borderRadius: BorderRadius.circular(100),
                                   border: Border.all(
-                                    color:
-                                        selected ? _navy : AppColors.line,
+                                    color: selected ? _navy : AppColors.line,
                                   ),
                                 ),
                                 child: Center(
@@ -928,10 +934,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-
-
-
-
   Widget _pastelStat({
     required IconData icon,
     required String label,
@@ -1072,8 +1074,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(100),
                         child: LinearProgressIndicator(
-                          value:
-                              (course.progressPercent / 100).clamp(0.0, 1.0),
+                          value: (course.progressPercent / 100).clamp(0.0, 1.0),
                           minHeight: 5,
                           backgroundColor: AppColors.line,
                           color: AppColors.blue,
