@@ -51,7 +51,7 @@ export function CredentialsModal({
   open,
   credentials,
   title = "User Account Created Successfully",
-  subtitle = "Review the credentials below, then send them to the user’s Gmail address.",
+  subtitle = "Login credentials are emailed to the user’s Gmail address.",
   sentAt,
   sendError,
   sending = false,
@@ -225,10 +225,11 @@ export function CredentialsModal({
             <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <p className="font-semibold">Login credentials sent</p>
+                <p className="font-semibold">Login credentials emailed</p>
                 <p className="text-xs text-emerald-700">
-                  Delivered to {credentials.email}
-                  {sentAt ? ` at ${formatSentAt(sentAt)}` : ""}.
+                  Sent to {credentials.email}
+                  {sentAt ? ` at ${formatSentAt(sentAt)}` : ""}. If it is not in
+                  their inbox, ask them to check Spam or Promotions.
                 </p>
               </div>
             </div>

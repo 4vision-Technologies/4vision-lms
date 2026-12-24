@@ -223,15 +223,28 @@ export class MailService {
     const from = this.fromHeader();
 
     if (this.transporter) {
-      await this.transporter.sendMail({
+      const info = await this.transporter.sendMail({
         from: `"${from.name}" <${from.email}>`,
+        replyTo: `"${from.name}" <${from.email}>`,
         to: message.to,
         subject: message.subject,
         text: message.text,
         html: message.html,
         attachments: this.logoAttachment(),
+        headers: {
+          "X-Auto-Response-Suppress": "OOF, AutoReply",
+        },
       });
-      this.log.log(`Email sent via SMTP to ${message.to}`);
+      const rejected = (info.rejected ?? []).map(String);
+      const accepted = (info.accepted ?? []).map(String);
+      if (rejected.length > 0 || accepted.length === 0) {
+        throw new Error(
+          `SMTP rejected recipient ${message.to}${rejected.length ? `: ${rejected.join(", ")}` : ""}`
+        );
+      }
+      this.log.log(
+        `Email sent via SMTP to ${message.to} (messageId=${info.messageId ?? "n/a"}, accepted=${accepted.length})`
+      );
       return;
     }
 

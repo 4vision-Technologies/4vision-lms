@@ -397,19 +397,26 @@ function UsersPageInner() {
           body.feeStartDate = studentFee.feeStartDate.trim();
         if (feeDueDay !== undefined) body.feeDueDay = feeDueDay;
       }
-      const res = await api<{ user: UserRow; credentials: CredentialView }>(
-        "/users",
-        {
-          method: "POST",
-          body: JSON.stringify(body),
-        }
-      );
+      const res = await api<{
+        user: UserRow;
+        credentials: CredentialView;
+        emailed?: boolean;
+        emailError?: string;
+        sentAt?: string | null;
+      }>("/users", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
       resetForm();
       setCreatedCreds(res.credentials);
-      setCredsSentAt(null);
-      setCredsError(null);
+      setCredsSentAt(res.sentAt ?? null);
+      setCredsError(res.emailError ?? null);
       setCredsOpen(true);
-      show("User account created — review the credentials before sending");
+      show(
+        res.emailed
+          ? `User created — login credentials emailed to ${res.credentials.email}`
+          : "User account created — email could not be sent"
+      );
       await load();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not save user";
@@ -432,7 +439,9 @@ function UsersPageInner() {
         }
       );
       setCredsSentAt(res.sentAt);
-      show(`Login credentials sent to ${createdCreds.email}`);
+      show(
+        `Login credentials sent to ${createdCreds.email} — ask them to check Spam/Promotions if it is not in their inbox`
+      );
       await load();
     } catch (err) {
       const msg =
@@ -1062,7 +1071,7 @@ function UsersPageInner() {
         open={credsOpen}
         credentials={createdCreds}
         title="User Account Created Successfully"
-        subtitle="Review the credentials below, then send them to the user’s Gmail address."
+        subtitle="Login credentials are emailed to the user’s Gmail address. Review them below or send again if needed."
         sentAt={credsSentAt}
         sendError={credsError}
         sending={credsSending}

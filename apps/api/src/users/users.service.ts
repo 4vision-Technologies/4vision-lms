@@ -1043,9 +1043,9 @@ export class UsersService {
 
   /**
    * Admin-only account creation. The server always generates a unique
-   * F4vision_ password (Argon2id hash + uniqueness fingerprint). The plaintext
-   * is returned once in the creation response so the admin can review it
-   * before choosing to email it.
+   * F4vision_ password (Argon2id hash + uniqueness fingerprint) and immediately
+   * emails the login credentials to the new user. The plaintext is returned
+   * once in the creation response so the admin can review it or resend it.
    */
   async create(dto: CreateUserDto, createdById?: string) {
     if (dto.accountType === AccountType.SUPER_ADMIN) {
@@ -1165,9 +1165,50 @@ export class UsersService {
       status: user.status,
     });
 
+    // Send the login credentials email right away so an added user never sits
+    // in "Email Pending" unless delivery actually failed.
+    let emailed = false;
+    let emailError: string | undefined;
+    let sentAt: Date | null = null;
+    let status: AccountStatus = AccountStatus.INVITED;
+    try {
+      await this.mail.sendLoginCredentials({
+        fullName: user.fullName,
+        email: user.email,
+        password,
+        accountType: user.accountType,
+        loginUrl: this.credentialLoginUrl(),
+      });
+      emailed = true;
+      sentAt = new Date();
+      status = AccountStatus.EMAIL_SENT;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          status,
+          credentialsSentAt: sentAt,
+          credentialsEmailCount: { increment: 1 },
+        },
+      });
+      this.realtime.emitToAdmins("user:updated", {
+        userId: user.id,
+        status,
+        credentialsSentAt: sentAt.toISOString(),
+      });
+    } catch (e) {
+      emailError = this.mailErrorMessage(e);
+      this.log.error(
+        `Credentials email failed for ${user.email}: ${emailError}`
+      );
+    }
+
     return {
       user: await this.getById(user.id),
       credentials: this.credentialsPayload(user, password),
+      emailed,
+      emailError,
+      sentAt: sentAt ? sentAt.toISOString() : null,
+      status,
     };
   }
 
