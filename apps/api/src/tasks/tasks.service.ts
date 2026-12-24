@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { AccountType, NotificationType, TaskStatus } from "@prisma/client";
 import {
   canAssignOnCourse,
@@ -536,18 +541,40 @@ export class TasksService {
     techStack?: string;
     repoUrl?: string;
   }) {
-    await this.prisma.project.create({
+    const title = data.title?.trim();
+    if (!title) throw new BadRequestException("Project title is required");
+    if (!data.internId) throw new BadRequestException("Select an intern");
+
+    const intern = await this.prisma.user.findUnique({
+      where: { id: data.internId },
+      select: { id: true, accountType: true },
+    });
+    if (!intern) throw new NotFoundException("Intern not found");
+    if (intern.accountType !== AccountType.INTERN) {
+      throw new BadRequestException("Selected user is not an intern");
+    }
+
+    const created = await this.prisma.project.create({
       data: {
-        title: data.title,
-        description: data.description,
+        title,
+        description: data.description?.trim() || undefined,
         internId: data.internId,
         createdById: data.createdById,
         deadline: data.deadline ? new Date(data.deadline) : undefined,
-        techStack: data.techStack,
-        repoUrl: data.repoUrl,
+        techStack: data.techStack?.trim() || undefined,
+        repoUrl: data.repoUrl?.trim() || undefined,
         status: TaskStatus.ASSIGNED,
       },
     });
+
+    await this.notifications.notifyUser({
+      userId: data.internId,
+      title: "New project assigned",
+      body: title,
+      type: NotificationType.GENERAL,
+      data: { event: "project_assigned", projectId: created.id },
+    });
+
     return this.listProjects(data.internId);
   }
 
@@ -574,7 +601,50 @@ export class TasksService {
       throw new ForbiddenException("You can only update your own projects");
     }
 
-    await this.prisma.project.update({ where: { id }, data });
+    const patch: {
+      status?: TaskStatus;
+      progressPercent?: number;
+      title?: string;
+      description?: string;
+    } = {};
+    if (data.status !== undefined) {
+      if (!Object.values(TaskStatus).includes(data.status)) {
+        throw new BadRequestException("Invalid project status");
+      }
+      patch.status = data.status;
+    }
+    if (data.progressPercent !== undefined) {
+      const pct = Number(data.progressPercent);
+      if (!Number.isFinite(pct)) {
+        throw new BadRequestException(
+          "Progress must be a number between 0 and 100",
+        );
+      }
+      patch.progressPercent = Math.min(100, Math.max(0, Math.round(pct)));
+    }
+    if (data.title !== undefined) patch.title = data.title.trim();
+    if (data.description !== undefined) patch.description = data.description;
+
+    const updated = await this.prisma.project.update({
+      where: { id },
+      data: patch,
+    });
+
+    // Intern progress updates go back to the mentor/admin who assigned it.
+    if (
+      actor?.accountType === "INTERN" &&
+      existing.createdById &&
+      existing.createdById !== actor.userId
+    ) {
+      await this.notifications.notifyUser({
+        userId: existing.createdById,
+        title: "Project updated",
+        body: `${updated.title} — ${updated.status} (${updated.progressPercent}%)`,
+        type: NotificationType.GENERAL,
+        data: { event: "project_updated", projectId: updated.id },
+      });
+    }
+
     const list = await this.listProjects(
       actor?.accountType === "SUPER_ADMIN" || actor?.accountType === "STAFF"
         ? undefined

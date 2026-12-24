@@ -9,6 +9,7 @@ import '../providers/course_provider.dart';
 import '../providers/fee_provider.dart';
 import '../providers/leave_provider.dart';
 import '../providers/notification_provider.dart';
+import '../providers/project_provider.dart';
 import '../providers/support_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/teaching_provider.dart';
@@ -34,6 +35,7 @@ class RealtimeService {
   CourseProvider? _courses;
   FeeProvider? _fees;
   LeaveProvider? _leave;
+  ProjectProvider? _projects;
   RealtimeOpenHandler? _onOpen;
 
   void bind({
@@ -45,6 +47,7 @@ class RealtimeService {
     required CourseProvider courses,
     FeeProvider? fees,
     LeaveProvider? leave,
+    ProjectProvider? projects,
     required RealtimeOpenHandler onOpen,
   }) {
     _ui = ui;
@@ -55,6 +58,7 @@ class RealtimeService {
     _courses = courses;
     _fees = fees;
     _leave = leave;
+    _projects = projects;
     _onOpen = onOpen;
   }
 
@@ -184,8 +188,8 @@ class RealtimeService {
         'body': body,
         'type': type,
         'read': false,
-        'createdAt':
-            map['createdAt']?.toString() ?? DateTime.now().toUtc().toIso8601String(),
+        'createdAt': map['createdAt']?.toString() ??
+            DateTime.now().toUtc().toIso8601String(),
         'data': dataMap,
       });
       unawaited(notes.load());
@@ -212,6 +216,10 @@ class RealtimeService {
     final event = (dataMap['event'] ?? '').toString().toLowerCase();
     if (event == 'course_updated') {
       _refreshCourses();
+    }
+    if (event == 'project_assigned' || event == 'project_updated') {
+      final projects = _projects;
+      if (projects != null) unawaited(projects.load(silent: true));
     }
 
     final text = body.trim().isEmpty ? title : body.trim();

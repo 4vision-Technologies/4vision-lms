@@ -51,6 +51,21 @@ class ProjectProvider extends ChangeNotifier {
   bool get loading => _loading;
   List<InternProject> get projects => List.unmodifiable(_projects);
 
+  /// Active project to highlight on the intern home screen.
+  InternProject? get current {
+    if (_projects.isEmpty) return null;
+    for (final p in _projects) {
+      if (p.status != 'DONE' && p.status != 'REVIEWED') return p;
+    }
+    return _projects.first;
+  }
+
+  int get averageProgress {
+    if (_projects.isEmpty) return 0;
+    final sum = _projects.fold<int>(0, (a, p) => a + p.progressPercent);
+    return (sum / _projects.length).round();
+  }
+
   Future<void> load({bool silent = false}) async {
     if (!silent) {
       _loading = true;
@@ -69,6 +84,33 @@ class ProjectProvider extends ChangeNotifier {
     }
     _loading = false;
     notifyListeners();
+  }
+
+  /// Intern updates their own project progress / status (PATCH /projects/:id).
+  Future<InternProject> update(
+    String id, {
+    String? status,
+    int? progressPercent,
+  }) async {
+    final body = <String, dynamic>{
+      if (status != null) 'status': status,
+      if (progressPercent != null && progressPercent >= 0)
+        'progressPercent': progressPercent > 100 ? 100 : progressPercent,
+    };
+    final data = await ApiClient.instance.patch('/projects/$id', body: body);
+    if (data is! Map) {
+      await load(silent: true);
+      return _projects.firstWhere((p) => p.id == id);
+    }
+    final updated = InternProject.fromJson(Map<String, dynamic>.from(data));
+    final idx = _projects.indexWhere((p) => p.id == id);
+    if (idx >= 0) {
+      _projects = [..._projects]..[idx] = updated;
+    } else {
+      _projects = [updated, ..._projects];
+    }
+    notifyListeners();
+    return updated;
   }
 
   void clear() {

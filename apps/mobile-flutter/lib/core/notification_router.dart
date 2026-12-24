@@ -136,6 +136,9 @@ class NotificationRouter {
     if (ev == 'course_updated' || upper == 'COURSE') {
       return 0; // courses live on Home / pushed detail
     }
+    if (ev == 'project_assigned' || ev == 'project_updated') {
+      return 1; // intern projects tab (or tasks tab for staff)
+    }
     switch (upper) {
       case 'TASK':
         return 1;

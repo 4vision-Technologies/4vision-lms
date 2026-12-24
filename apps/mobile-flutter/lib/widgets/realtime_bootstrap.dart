@@ -8,6 +8,7 @@ import '../providers/course_provider.dart';
 import '../providers/fee_provider.dart';
 import '../providers/leave_provider.dart';
 import '../providers/notification_provider.dart';
+import '../providers/project_provider.dart';
 import '../providers/support_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/teaching_provider.dart';
@@ -55,6 +56,7 @@ class _RealtimeBootstrapState extends State<RealtimeBootstrap> {
       courses: courses,
       fees: fees,
       leave: leave,
+      projects: context.read<ProjectProvider>(),
       onOpen: widget.onOpen,
     );
     PushNotificationService.instance.setOnForegroundRefresh(() {
@@ -66,6 +68,7 @@ class _RealtimeBootstrapState extends State<RealtimeBootstrap> {
       unawaited(leave.load(silent: true));
       unawaited(tasks.load(silent: true));
       unawaited(teaching.load(silent: true));
+      unawaited(context.read<ProjectProvider>().load(silent: true));
     });
 
     if (userId == null || userId.isEmpty) {

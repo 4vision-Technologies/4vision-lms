@@ -15,6 +15,7 @@ import '../../providers/course_provider.dart';
 import '../../providers/fee_provider.dart';
 import '../../providers/leave_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/project_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/teaching_provider.dart';
 import '../../providers/ui_provider.dart';
@@ -140,6 +141,7 @@ class _LoginScreenState extends State<LoginScreen>
         attendance.loadMine(),
         notes.load(),
         if (auth.isStaff) teaching.load(),
+        if (auth.isIntern) context.read<ProjectProvider>().load(silent: true),
       ]).timeout(const Duration(seconds: 45));
     } catch (_) {
       // Screens refresh on open; never leave the user stuck on login.
@@ -288,7 +290,8 @@ class _LoginScreenState extends State<LoginScreen>
                                   borderRadius: BorderRadius.circular(24),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.18),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.18),
                                       blurRadius: 32,
                                       offset: const Offset(0, 14),
                                     ),

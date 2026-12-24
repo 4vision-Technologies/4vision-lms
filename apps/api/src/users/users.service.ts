@@ -1084,6 +1084,12 @@ export class UsersService {
         track: dto.track,
         departmentId: dto.departmentId,
         batchId: dto.batchId,
+        internshipStart: dto.internshipStart
+          ? new Date(dto.internshipStart)
+          : null,
+        internshipEnd: dto.internshipEnd
+          ? new Date(dto.internshipEnd)
+          : null,
         monthlyFee: dto.monthlyFee,
         totalCourseFee: dto.totalCourseFee,
         courseDurationMonths: dto.courseDurationMonths,

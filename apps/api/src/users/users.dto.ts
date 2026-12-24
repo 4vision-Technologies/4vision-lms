@@ -54,6 +54,15 @@ export class CreateUserDto {
   @IsString()
   batchId?: string;
 
+  /** Intern: internship window (ISO date). */
+  @IsOptional()
+  @IsString()
+  internshipStart?: string | null;
+
+  @IsOptional()
+  @IsString()
+  internshipEnd?: string | null;
+
   /** Student: enroll into these courses on create. */
   @IsOptional()
   @IsArray()

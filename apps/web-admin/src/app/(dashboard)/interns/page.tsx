@@ -37,7 +37,17 @@ type Project = {
   progressPercent: number;
   deadline?: string | null;
   techStack?: string | null;
+  repoUrl?: string | null;
 };
+
+const PROJECT_STATUSES = [
+  "ASSIGNED",
+  "IN_PROGRESS",
+  "BLOCKED",
+  "SUBMITTED",
+  "REVIEWED",
+  "DONE",
+] as const;
 
 type InternProject = {
   id: string;
@@ -93,6 +103,7 @@ const emptyProjectForm = {
   title: "",
   description: "",
   techStack: "",
+  repoUrl: "",
   internId: "",
   deadline: "",
   progressPercent: "0",
@@ -134,6 +145,106 @@ function internshipRange(start?: string | null, end?: string | null) {
   if (!start && !end) return "Not scheduled";
   if (start && end) return `${start} → ${end}`;
   return start || end || "Not scheduled";
+}
+
+function ProjectCard({
+  project,
+  onSaved,
+  onError,
+}: {
+  project: Project;
+  onSaved: () => Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const [status, setStatus] = useState(project.status);
+  const [progress, setProgress] = useState(String(project.progressPercent ?? 0));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setStatus(project.status);
+    setProgress(String(project.progressPercent ?? 0));
+  }, [project.status, project.progressPercent]);
+
+  const pct = Math.min(100, Math.max(0, Number(progress) || 0));
+  const dirty =
+    status !== project.status || pct !== Number(project.progressPercent ?? 0);
+
+  async function onSave() {
+    setSaving(true);
+    try {
+      await api(`/projects/${project.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, progressPercent: pct }),
+      });
+      await onSaved();
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "Could not update project");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="glass-card p-5">
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-900">{project.title}</h3>
+        <Badge variant="secondary">{project.status}</Badge>
+      </div>
+      {project.description ? (
+        <p className="mt-1 text-sm text-slate-600">{project.description}</p>
+      ) : null}
+      <p className="mt-1 text-sm text-slate-500">
+        <Link
+          href={`/users/${project.internId}`}
+          className="hover:text-blue-700"
+        >
+          {project.internName}
+        </Link>
+        {project.techStack ? `, ${project.techStack}` : ""}
+      </p>
+      <p className="mt-3 text-sm">
+        {project.progressPercent}%, due {project.deadline || "Not set"}
+      </p>
+      {project.repoUrl ? (
+        <a
+          href={project.repoUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 block truncate text-xs text-blue-700 hover:underline"
+        >
+          {project.repoUrl}
+        </a>
+      ) : null}
+      <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_96px_auto]">
+        <NativeSelect
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          aria-label={`Status for ${project.title}`}
+        >
+          {PROJECT_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s.replace(/_/g, " ")}
+            </option>
+          ))}
+        </NativeSelect>
+        <Input
+          type="number"
+          min={0}
+          max={100}
+          value={progress}
+          onChange={(e) => setProgress(e.target.value)}
+          aria-label={`Progress for ${project.title}`}
+        />
+        <Button
+          size="sm"
+          disabled={saving || !dirty}
+          onClick={() => void onSave()}
+        >
+          {saving ? "Saving…" : "Update"}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export default function InternsPage() {
@@ -269,6 +380,7 @@ export default function InternsPage() {
           title,
           description: projectForm.description.trim() || undefined,
           techStack: projectForm.techStack.trim() || undefined,
+          repoUrl: projectForm.repoUrl.trim() || undefined,
           internId: projectForm.internId,
           deadline: projectForm.deadline || undefined,
         }),
@@ -476,6 +588,16 @@ export default function InternsPage() {
             />
           </div>
           <div className="space-y-1.5">
+            <Label>Repo URL (optional)</Label>
+            <Input
+              placeholder="https://github.com/…"
+              value={projectForm.repoUrl}
+              onChange={(e) =>
+                setProjectForm({ ...projectForm, repoUrl: e.target.value })
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
             <Label>Intern</Label>
             <NativeSelect
               value={projectForm.internId}
@@ -524,24 +646,15 @@ export default function InternsPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {projects.map((p) => (
-          <div key={p.id} className="glass-card p-5">
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">{p.title}</h3>
-              <Badge variant="secondary">{p.status}</Badge>
-            </div>
-            {p.description ? (
-              <p className="mt-1 text-sm text-slate-600">{p.description}</p>
-            ) : null}
-            <p className="mt-1 text-sm text-slate-500">
-              <Link href={`/users/${p.internId}`} className="hover:text-blue-700">
-                {p.internName}
-              </Link>
-              {p.techStack ? `, ${p.techStack}` : ""}
-            </p>
-            <p className="mt-3 text-sm">
-              {p.progressPercent}%, due {p.deadline || "Not set"}
-            </p>
-          </div>
+          <ProjectCard
+            key={p.id}
+            project={p}
+            onSaved={async () => {
+              show("Project updated");
+              await refresh();
+            }}
+            onError={(msg) => show(msg, "error")}
+          />
         ))}
         {projects.length === 0 && !loading ? (
           <p className="text-sm text-slate-500 md:col-span-2">No projects yet</p>

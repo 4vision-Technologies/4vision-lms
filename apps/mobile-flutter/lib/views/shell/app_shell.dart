@@ -19,6 +19,8 @@ import '../home/home_screen.dart';
 import '../attendance/attendance_screen.dart';
 import '../fees/fees_screen.dart';
 import '../help/help_hub_screen.dart';
+import '../intern/intern_home_screen.dart';
+import '../intern/intern_projects_screen.dart';
 import '../profile/profile_screen.dart';
 import '../teacher/teacher_home_screen.dart';
 import '../tasks/tasks_screen.dart';
@@ -160,10 +162,16 @@ class _AppShellState extends State<AppShell> {
     }
 
     // Student: Home · Tasks · Attend · Fees · Profile (courses stay on Home)
-    // Staff/Intern: Home · Tasks · Attend · Help · Profile
+    // Intern: Home · Projects · Attend · Help · Profile
+    // Staff: Home · Tasks · Attend · Help · Profile
     final pages = <Widget>[
-      if (auth.isStaff) const TeacherHomeScreen() else const HomeScreen(),
-      const TasksScreen(),
+      if (auth.isStaff)
+        const TeacherHomeScreen()
+      else if (auth.isIntern)
+        const InternHomeScreen()
+      else
+        const HomeScreen(),
+      if (auth.isIntern) const InternProjectsScreen() else const TasksScreen(),
       const AttendanceScreen(),
       if (auth.isStudent) const FeesScreen() else const HelpHubScreen(),
       const ProfileScreen(),
