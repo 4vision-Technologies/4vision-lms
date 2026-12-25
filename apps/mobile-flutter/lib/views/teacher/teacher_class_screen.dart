@@ -112,7 +112,7 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
-                      'No courses assigned to you yet.\nAdmin must set you as course instructor.',
+                      'No courses assigned to you yet.\nAsk admin to assign students or courses to you.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted, height: 1.4),
                     ),

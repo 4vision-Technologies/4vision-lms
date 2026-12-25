@@ -416,7 +416,7 @@ function StaffPageInner() {
     <div className="space-y-5 animate-fade-in">
       <PageHeader
         title="Teachers"
-        description="Attendance hours, teaching load, and assignments. Set a course instructor from Courses."
+        description="Attendance hours, teaching load, and assignments. Assign students from a student profile or set a course instructor from Courses."
         icon={BriefcaseBusiness}
         meta={
           <PageMetaPill
@@ -487,7 +487,7 @@ function StaffPageInner() {
                   ? s.taughtCourses
                       .map((c) => (c.batch ? `${c.title} (${c.batch})` : c.title))
                       .join(", ")
-                  : "Not assigned";
+                  : "No courses assigned yet";
               const expanded = expandedTeacherId === s.id;
               const studentNames =
                 stats.students.length > 0

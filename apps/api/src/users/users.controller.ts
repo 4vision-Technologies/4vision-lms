@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from "@nestjs/common";
@@ -46,6 +47,7 @@ export class UsersController {
 
   /** App user: update own profile photo / phone. */
   @Patch("me")
+  @Put("me")
   @Roles("SUPER_ADMIN", "STAFF", "STUDENT", "INTERN")
   updateMe(
     @CurrentUser() actor: AuthUser,
@@ -74,6 +76,7 @@ export class UsersController {
   }
 
   @Patch(":id")
+  @Put(":id")
   @Roles("SUPER_ADMIN")
   update(
     @Param("id") id: string,

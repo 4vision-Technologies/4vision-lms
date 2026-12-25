@@ -413,7 +413,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          'No batches yet. Admin must set you as course instructor.',
+                          'No batches yet. Ask admin to assign you to a course or set you as course instructor.',
                           style: TextStyle(
                             color: _slate,
                             fontSize: 13,
@@ -535,7 +535,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),
                         child: Text(
-                          'No students yet. Admin must set you as course instructor.',
+                          'No students yet. Ask admin to assign students or courses to you.',
                           style: TextStyle(
                             color: AppColors.muted,
                             fontSize: 13,

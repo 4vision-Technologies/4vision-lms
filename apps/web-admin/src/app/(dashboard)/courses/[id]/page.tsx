@@ -53,10 +53,20 @@ type EnrolledStudent = {
   email: string;
   batch?: string | null;
   enrolledAt: string;
+  startDate?: string | null;
   feeStatus?: string | null;
   attendancePercent: number;
   enrollmentStatus: string;
   accountStatus?: string;
+  teacherId?: string | null;
+  teacherName?: string | null;
+};
+
+type UserOption = {
+  id: string;
+  fullName?: string;
+  name?: string;
+  email?: string;
 };
 
 type StudentsPayload = {
@@ -77,6 +87,97 @@ export default function EditCoursePage() {
   const [error, setError] = useState<string | null>(null);
   const [courseMeta, setCourseMeta] = useState<CourseDto | null>(null);
   const [enrollment, setEnrollment] = useState<StudentsPayload | null>(null);
+  const [staffOptions, setStaffOptions] = useState<UserOption[]>([]);
+  const [studentOptions, setStudentOptions] = useState<UserOption[]>([]);
+  const [addStudentId, setAddStudentId] = useState("");
+  const [addTeacherId, setAddTeacherId] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [teacherBusyId, setTeacherBusyId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+
+  async function loadEnrollment(id = params?.id) {
+    if (!id) return;
+    const students = await api<StudentsPayload>(
+      `/courses/${id}/students`
+    ).catch(() => null);
+    if (students) setEnrollment(students);
+  }
+
+  async function changeTeacher(studentId: string, teacherId: string) {
+    if (!params?.id) return;
+    setTeacherBusyId(studentId);
+    try {
+      await api(`/courses/${params.id}/students/${studentId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ teacherId: teacherId || null }),
+      });
+      show(
+        teacherId
+          ? "Teacher updated"
+          : "Teacher reset to course instructor"
+      );
+      await loadEnrollment();
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Could not update teacher", "error");
+    } finally {
+      setTeacherBusyId(null);
+    }
+  }
+
+  async function removeStudent(studentId: string, name: string) {
+    if (!params?.id) return;
+    const ok = await confirm({
+      title: `Remove ${name} from this course?`,
+      message:
+        "The student will lose access to this course. You can add them again later.",
+      confirmLabel: "Remove student",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setRemovingId(studentId);
+    try {
+      await api(`/courses/${params.id}/students/${studentId}`, {
+        method: "DELETE",
+      });
+      show("Student removed");
+      await loadEnrollment();
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Could not remove student", "error");
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  async function addStudent() {
+    if (!params?.id || !addStudentId) return;
+    setAddBusy(true);
+    try {
+      await api(`/courses/${params.id}/students`, {
+        method: "POST",
+        body: JSON.stringify({
+          studentId: addStudentId,
+          teacherId: addTeacherId || null,
+        }),
+      });
+      show("Student added to course");
+      setAddStudentId("");
+      setAddTeacherId("");
+      await loadEnrollment();
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Could not add student", "error");
+    } finally {
+      setAddBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    api<{ items: UserOption[] }>("/users?accountType=STAFF&pageSize=100")
+      .then((r) => setStaffOptions(r.items ?? []))
+      .catch(() => setStaffOptions([]));
+    api<{ items: UserOption[] }>("/users?accountType=STUDENT&pageSize=200")
+      .then((r) => setStudentOptions(r.items ?? []))
+      .catch(() => setStudentOptions([]));
+  }, []);
 
   useEffect(() => {
     if (!params?.id) return;
@@ -230,7 +331,16 @@ export default function EditCoursePage() {
                 Instructor
               </dt>
               <dd className="mt-1 font-semibold text-slate-900">
-                {courseMeta.instructorName || "—"}
+                {courseMeta.instructorId ? (
+                  <Link
+                    href={`/users/${courseMeta.instructorId}`}
+                    className="text-blue-600 hover:underline"
+                  >
+                    {courseMeta.instructorName || "View instructor"}
+                  </Link>
+                ) : (
+                  courseMeta.instructorName || "—"
+                )}
               </dd>
             </div>
             <div className="rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] px-4 py-3">
@@ -289,6 +399,57 @@ export default function EditCoursePage() {
             <h4 className="mb-2 text-sm font-semibold text-slate-900">
               Enrolled students
             </h4>
+            <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-[#E4ECF7] bg-[#FAFCFF] p-3">
+              <div className="min-w-[200px] flex-1">
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                  Add student
+                </label>
+                <select
+                  value={addStudentId}
+                  onChange={(e) => setAddStudentId(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-[#E4ECF7] bg-white px-3 text-sm"
+                >
+                  <option value="">Select student…</option>
+                  {studentOptions
+                    .filter(
+                      (st) =>
+                        !(enrollment?.students ?? []).some(
+                          (s) => s.id === st.id
+                        )
+                    )
+                    .map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.fullName || st.name || st.email}
+                        {st.email ? ` — ${st.email}` : ""}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div className="min-w-[180px]">
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                  Teacher (optional)
+                </label>
+                <select
+                  value={addTeacherId}
+                  onChange={(e) => setAddTeacherId(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-[#E4ECF7] bg-white px-3 text-sm"
+                >
+                  <option value="">Course instructor (default)</option>
+                  {staffOptions.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.fullName || t.name || t.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                size="sm"
+                disabled={!addStudentId || addBusy}
+                onClick={() => void addStudent()}
+              >
+                {addBusy ? "Adding…" : "Add to course"}
+              </Button>
+            </div>
             <div className="table-scroll overflow-hidden rounded-xl border border-[#E4ECF7]">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50/80 text-[11px] uppercase tracking-[0.06em] text-slate-500">
@@ -296,10 +457,12 @@ export default function EditCoursePage() {
                     <th className="px-4 py-2.5 font-semibold">Name</th>
                     <th className="px-4 py-2.5 font-semibold">Email</th>
                     <th className="px-4 py-2.5 font-semibold">Batch</th>
+                    <th className="px-4 py-2.5 font-semibold">Teacher</th>
                     <th className="px-4 py-2.5 font-semibold">Enrolled</th>
                     <th className="px-4 py-2.5 font-semibold">Fees</th>
                     <th className="px-4 py-2.5 font-semibold">Attendance</th>
                     <th className="px-4 py-2.5 font-semibold">Status</th>
+                    <th className="px-4 py-2.5 font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -320,6 +483,40 @@ export default function EditCoursePage() {
                         {s.email}
                       </td>
                       <td className="px-4 py-3">{s.batch || "—"}</td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={s.teacherId ?? ""}
+                          disabled={teacherBusyId === s.id}
+                          onChange={(e) =>
+                            void changeTeacher(s.id, e.target.value)
+                          }
+                          className="h-8 max-w-[170px] rounded-lg border border-[#E4ECF7] bg-white px-2 text-xs"
+                          title="Change teacher for this student"
+                        >
+                          <option value="">
+                            Course instructor
+                            {courseMeta?.instructorName
+                              ? ` (${courseMeta.instructorName})`
+                              : ""}
+                          </option>
+                          {staffOptions.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.fullName || t.name || t.email}
+                            </option>
+                          ))}
+                          {s.teacherId &&
+                          !staffOptions.some((t) => t.id === s.teacherId) ? (
+                            <option value={s.teacherId}>
+                              {s.teacherName || "Current teacher"}
+                            </option>
+                          ) : null}
+                        </select>
+                        <span className="mt-1 block text-[11px] text-slate-500">
+                          {s.teacherName ||
+                            courseMeta?.instructorName ||
+                            "—"}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {s.enrolledAt}
                       </td>
@@ -337,13 +534,23 @@ export default function EditCoursePage() {
                         {s.enrollmentStatus}
                         {s.accountStatus ? `, ${s.accountStatus}` : ""}
                       </td>
+                      <td className="px-4 py-3">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={removingId === s.id}
+                          onClick={() => void removeStudent(s.id, s.name)}
+                        >
+                          {removingId === s.id ? "Removing…" : "Remove"}
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                   {(enrollment?.students ?? []).length === 0 ? (
                     <TableEmptyRow
-                      colSpan={7}
+                      colSpan={9}
                       title="No enrolled students yet"
-                      description="Students appear here once they enroll in this course."
+                      description="Add a student above, or wait for them to enroll in this course."
                     />
                   ) : null}
                 </tbody>

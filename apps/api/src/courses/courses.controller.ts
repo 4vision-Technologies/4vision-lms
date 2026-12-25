@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from "@nestjs/common";
@@ -59,6 +60,51 @@ export class CoursesController {
   @Roles("SUPER_ADMIN", "STAFF")
   enrolledStudents(@Param("id") id: string) {
     return this.courses.listEnrolledStudents(id);
+  }
+
+  /** Admin: enroll a student directly from the course roster. */
+  @Post(":id/students")
+  @Roles("SUPER_ADMIN", "STAFF")
+  addStudent(
+    @Param("id") id: string,
+    @Body()
+    body: {
+      studentId?: string;
+      teacherId?: string | null;
+      status?: string | null;
+      startDate?: string | null;
+      enrolledAt?: string | null;
+    }
+  ) {
+    return this.courses.addStudentToCourse(id, body);
+  }
+
+  /** Admin: change a student's teacher/status/dates on one course. */
+  @Patch(":id/students/:studentId")
+  @Put(":id/students/:studentId")
+  @Roles("SUPER_ADMIN", "STAFF")
+  updateStudent(
+    @Param("id") id: string,
+    @Param("studentId") studentId: string,
+    @Body()
+    body: {
+      teacherId?: string | null;
+      status?: string | null;
+      startDate?: string | null;
+      enrolledAt?: string | null;
+    }
+  ) {
+    return this.courses.updateStudentEnrollment(id, studentId, body);
+  }
+
+  /** Admin: remove a student from this course. */
+  @Delete(":id/students/:studentId")
+  @Roles("SUPER_ADMIN", "STAFF")
+  removeStudent(
+    @Param("id") id: string,
+    @Param("studentId") studentId: string
+  ) {
+    return this.courses.removeStudentFromCourse(id, studentId);
   }
 
   @Get(":id")
@@ -150,6 +196,7 @@ export class CoursesController {
   }
 
   @Patch(":id")
+  @Put(":id")
   @Roles("SUPER_ADMIN", "STAFF")
   update(@Param("id") id: string, @Body() body: Record<string, unknown>) {
     return this.courses.update(id, body as never);

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { NotificationType } from "@prisma/client";
+import { NotificationType, Prisma } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
@@ -1430,5 +1430,439 @@ export class CoursesService {
         .length,
       students,
     };
+  }
+
+  private async resolveTeacherId(teacherId?: string | null) {
+    const id = (teacherId ?? "").trim();
+    if (!id) return null;
+    const teacher = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, accountType: true },
+    });
+    if (!teacher) throw new BadRequestException("Assigned teacher not found");
+    if (
+      teacher.accountType !== "STAFF" &&
+      teacher.accountType !== "SUPER_ADMIN"
+    ) {
+      throw new BadRequestException(
+        "Assigned teacher must be a teacher/staff account"
+      );
+    }
+    return teacher.id;
+  }
+
+  private normalizeEnrollmentStatus(
+    status?: string | null
+  ): "ACTIVE" | "PENDING" | "COMPLETED" | "SUSPENDED" {
+    if (!status) return "ACTIVE";
+    const upper = status.toUpperCase();
+    if (!["ACTIVE", "PENDING", "COMPLETED", "SUSPENDED"].includes(upper)) {
+      throw new BadRequestException("Invalid enrollment status");
+    }
+    return upper as "ACTIVE" | "PENDING" | "COMPLETED" | "SUSPENDED";
+  }
+
+  /** Admin: subscribe a single course to a student. */
+  async updateStudentEnrollment(
+    courseId: string,
+    studentId: string,
+    body: {
+      teacherId?: string | null;
+      status?: string | null;
+      startDate?: string | null;
+      enrolledAt?: string | null;
+    }
+  ) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: { instructor: { select: { id: true, fullName: true } } },
+    });
+    if (!course) throw new NotFoundException("Course not found");
+    const existing = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: studentId, courseId } },
+      include: {
+        user: { select: { id: true, fullName: true, accountType: true } },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException("Student is not enrolled in this course");
+    }
+
+    const data: Prisma.EnrollmentUpdateInput = {};
+    let nextTeacherId = existing.teacherId ?? null;
+    if (body.teacherId !== undefined) {
+      nextTeacherId = await this.resolveTeacherId(body.teacherId);
+      data.teacher = nextTeacherId
+        ? { connect: { id: nextTeacherId } }
+        : { disconnect: true };
+    }
+    if (body.status !== undefined) {
+      data.status = this.normalizeEnrollmentStatus(body.status);
+    }
+    if (body.startDate !== undefined) {
+      data.startDate = body.startDate ? new Date(body.startDate) : null;
+    }
+    if (body.enrolledAt !== undefined) {
+      data.enrolledAt = body.enrolledAt
+        ? new Date(body.enrolledAt)
+        : existing.enrolledAt;
+    }
+
+    const updated = await this.prisma.enrollment.update({
+      where: { userId_courseId: { userId: studentId, courseId } },
+      data,
+      include: { teacher: { select: { id: true, fullName: true } } },
+    });
+
+    const beforeEffective = existing.teacherId ?? course.instructorId ?? null;
+    const afterEffective = nextTeacherId ?? course.instructorId ?? null;
+    const teacherChanged =
+      body.teacherId !== undefined && beforeEffective !== afterEffective;
+    const teacherName =
+      updated.teacher?.fullName ?? course.instructor?.fullName ?? null;
+
+    if (teacherChanged) {
+      await this.notifications
+        .notifyUser({
+          userId: studentId,
+          title: "Teacher updated",
+          body: afterEffective
+            ? `${teacherName ?? "A teacher"} is now your teacher for ${course.title}.`
+            : `Your teacher for ${course.title} has been updated.`,
+          type: NotificationType.GENERAL,
+          data: {
+            event: "teacher_assigned",
+            courseId,
+            teacherId: afterEffective ?? "",
+          },
+        })
+        .catch(() => undefined);
+      this.realtime.emitToUser(studentId, "enrollment:updated", {
+        event: "teacher_assigned",
+        courseId,
+        teacherId: afterEffective ?? "",
+      });
+      this.realtime.emitToUser(studentId, "course_updated", {
+        event: "teacher_assigned",
+        courseId,
+      });
+      if (afterEffective) {
+        await this.notifications
+          .notifyUser({
+            userId: afterEffective,
+            title: "New student assigned",
+            body: `${existing.user.fullName} has been assigned to you for ${course.title}.`,
+            type: NotificationType.GENERAL,
+            data: {
+              event: "student_assigned",
+              studentId,
+              courseId,
+            },
+          })
+          .catch(() => undefined);
+        this.realtime.emitToUser(afterEffective, "teaching:updated", {
+          event: "student_assigned",
+          studentId,
+          courseId,
+        });
+      }
+      if (beforeEffective && beforeEffective !== afterEffective) {
+        this.realtime.emitToUser(beforeEffective, "teaching:updated", {
+          event: "student_reassigned",
+          studentId,
+          courseId,
+        });
+        await this.notifications
+          .notifyUser({
+            userId: beforeEffective,
+            title: "Student reassigned",
+            body: `${existing.user.fullName} is no longer assigned to you for ${course.title}.`,
+            type: NotificationType.GENERAL,
+            data: {
+              event: "student_unassigned",
+              studentId,
+              courseId,
+            },
+          })
+          .catch(() => undefined);
+      }
+    }
+    if (
+      body.status !== undefined ||
+      body.startDate !== undefined ||
+      body.enrolledAt !== undefined
+    ) {
+      this.realtime.emitToUser(studentId, "enrollment:updated", {
+        event: "enrollment_updated",
+        courseId,
+      });
+    }
+    this.realtime.emitToAdmins("enrollment:updated", {
+      courseId,
+      userId: studentId,
+      action: "updated",
+    });
+
+    return {
+      courseId,
+      studentId,
+      teacherId: updated.teacherId ?? null,
+      effectiveTeacherId: afterEffective,
+      teacherName,
+      status: updated.status,
+      startDate: updated.startDate?.toISOString().slice(0, 10) ?? null,
+      enrolledAt: updated.enrolledAt.toISOString().slice(0, 10),
+    };
+  }
+
+  /** Admin: enroll a student directly from the course roster page. */
+  async addStudentToCourse(
+    courseId: string,
+    body: {
+      studentId?: string;
+      teacherId?: string | null;
+      status?: string | null;
+      startDate?: string | null;
+      enrolledAt?: string | null;
+    }
+  ) {
+    const studentId = (body?.studentId ?? "").trim();
+    if (!studentId) throw new BadRequestException("Student is required");
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: { instructor: { select: { id: true, fullName: true } } },
+    });
+    if (!course) throw new NotFoundException("Course not found");
+    const student = await this.prisma.user.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        fullName: true,
+        accountType: true,
+        monthlyFee: true,
+        feeDueDay: true,
+        feeStartDate: true,
+      },
+    });
+    if (!student) throw new NotFoundException("Student not found");
+    if (student.accountType !== "STUDENT") {
+      throw new BadRequestException(
+        "Only student accounts can be enrolled in courses"
+      );
+    }
+    const existing = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: studentId, courseId } },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        "Student is already enrolled in this course"
+      );
+    }
+    const teacherId = await this.resolveTeacherId(body.teacherId);
+    const enrollment = await this.prisma.enrollment.create({
+      data: {
+        userId: studentId,
+        courseId,
+        teacherId,
+        status: this.normalizeEnrollmentStatus(body.status),
+        startDate: body.startDate ? new Date(body.startDate) : null,
+        ...(body.enrolledAt ? { enrolledAt: new Date(body.enrolledAt) } : {}),
+      },
+    });
+    await this.prisma.enrollmentRequest.upsert({
+      where: { userId_courseId: { userId: studentId, courseId } },
+      update: {
+        status: "APPROVED",
+        reviewedAt: new Date(),
+        adminNote: "Assigned by admin",
+      },
+      create: {
+        userId: studentId,
+        courseId,
+        status: "APPROVED",
+        reviewedAt: new Date(),
+        adminNote: "Assigned by admin",
+      },
+    });
+
+    const amount = student.monthlyFee ?? course.monthlyFee;
+    if (amount && amount > 0) {
+      const now = new Date();
+      const monthLabel = now.toLocaleString("en-US", {
+        month: "short",
+        year: "numeric",
+      });
+      const existingFee = await this.prisma.feeCase.findFirst({
+        where: { studentId, courseId, month: monthLabel },
+        select: { id: true },
+      });
+      if (!existingFee) {
+        const dueDay = student.feeDueDay ?? 5;
+        await this.prisma.feeCase.create({
+          data: {
+            studentId,
+            courseId,
+            courseTitle: course.title,
+            month: monthLabel,
+            amount,
+            status: "DUE",
+            dueDate: new Date(now.getFullYear(), now.getMonth(), dueDay),
+            monthlyFee: amount,
+            dueDay,
+            billingStart: student.feeStartDate ?? now,
+          },
+        });
+      }
+    }
+
+    const effectiveTeacherId = teacherId ?? course.instructorId ?? null;
+    await this.notifications
+      .notifyUser({
+        userId: studentId,
+        title: "New course assigned",
+        body: `You have been enrolled in ${course.title}.`,
+        type: NotificationType.GENERAL,
+        data: { event: "course_assigned", courseId },
+      })
+      .catch(() => undefined);
+    this.realtime.emitToUser(studentId, "enrollment:updated", {
+      event: "course_assigned",
+      courseId,
+    });
+    this.realtime.emitToUser(studentId, "course_updated", {
+      event: "course_assigned",
+      courseId,
+    });
+    this.realtime.emitToUser(studentId, "fees:updated", {
+      studentId,
+      courseId,
+    });
+    this.realtime.emitToAdmins("enrollment:updated", {
+      courseId,
+      userId: studentId,
+      action: "assigned",
+    });
+    this.realtime.emitToAdmins("fees:updated", {
+      studentId,
+      courseId,
+    });
+    if (effectiveTeacherId) {
+      await this.notifications
+        .notifyUser({
+          userId: effectiveTeacherId,
+          title: "New student assigned",
+          body: `${student.fullName} has been added to ${course.title}.`,
+          type: NotificationType.GENERAL,
+          data: {
+            event: "student_assigned",
+            studentId,
+            courseId,
+          },
+        })
+        .catch(() => undefined);
+      this.realtime.emitToUser(effectiveTeacherId, "teaching:updated", {
+        event: "student_assigned",
+        studentId,
+        courseId,
+      });
+    }
+
+    const teacher = teacherId
+      ? await this.prisma.user.findUnique({
+          where: { id: teacherId },
+          select: { fullName: true },
+        })
+      : null;
+    return {
+      courseId,
+      studentId,
+      enrollmentId: enrollment.id,
+      teacherId: teacherId ?? null,
+      effectiveTeacherId,
+      teacherName: teacher?.fullName ?? course.instructor?.fullName ?? null,
+      status: enrollment.status,
+      startDate: enrollment.startDate?.toISOString().slice(0, 10) ?? null,
+      enrolledAt: enrollment.enrolledAt.toISOString().slice(0, 10),
+    };
+  }
+
+  /** Admin: remove a student from one course (enrollment only). */
+  async removeStudentFromCourse(courseId: string, studentId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: {
+        id: true,
+        title: true,
+        instructorId: true,
+        instructor: { select: { fullName: true } },
+      },
+    });
+    if (!course) throw new NotFoundException("Course not found");
+    const existing = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: studentId, courseId } },
+      include: { user: { select: { id: true, fullName: true } } },
+    });
+    if (!existing) {
+      throw new NotFoundException("Student is not enrolled in this course");
+    }
+    await this.prisma.enrollment.delete({
+      where: { userId_courseId: { userId: studentId, courseId } },
+    });
+    await this.prisma.enrollmentRequest.deleteMany({
+      where: { userId: studentId, courseId },
+    });
+
+    const teacherId = existing.teacherId ?? course.instructorId ?? null;
+    await this.notifications
+      .notifyUser({
+        userId: studentId,
+        title: "Course removed",
+        body: `${course.title} was removed from your courses.`,
+        type: NotificationType.GENERAL,
+        data: { event: "course_removed", courseId },
+      })
+      .catch(() => undefined);
+    this.realtime.emitToUser(studentId, "enrollment:updated", {
+      event: "course_removed",
+      courseId,
+    });
+    this.realtime.emitToUser(studentId, "course_updated", {
+      event: "course_removed",
+      courseId,
+    });
+    this.realtime.emitToUser(studentId, "fees:updated", {
+      studentId,
+      courseId,
+    });
+    this.realtime.emitToAdmins("enrollment:updated", {
+      courseId,
+      userId: studentId,
+      action: "removed",
+    });
+    this.realtime.emitToAdmins("fees:updated", {
+      studentId,
+      courseId,
+    });
+    if (teacherId) {
+      this.realtime.emitToUser(teacherId, "teaching:updated", {
+        event: "student_removed",
+        studentId,
+        courseId,
+      });
+      await this.notifications
+        .notifyUser({
+          userId: teacherId,
+          title: "Student removed",
+          body: `${existing.user.fullName} was removed from ${course.title}.`,
+          type: NotificationType.GENERAL,
+          data: {
+            event: "student_unassigned",
+            studentId,
+            courseId,
+          },
+        })
+        .catch(() => undefined);
+    }
+    return { ok: true, courseId, studentId };
   }
 }

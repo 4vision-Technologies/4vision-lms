@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -125,6 +125,13 @@ type Report = {
     title: string;
     batch?: string | null;
     enrolledCount: number;
+  }>;
+  teachingStudents?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    status: string;
+    courses: Array<{ id: string; title: string }>;
   }>;
 };
 
@@ -1517,7 +1524,18 @@ export default function UserProfilePage() {
               <>
                 <Row
                   label="Assigned teacher"
-                  value={u.teacherName || "Course instructor"}
+                  value={
+                    u.teacherId ? (
+                      <Link
+                        href={`/users/${u.teacherId}`}
+                        className="text-blue-600 hover:underline"
+                      >
+                        {u.teacherName || "View teacher"}
+                      </Link>
+                    ) : (
+                      u.teacherName || "Course instructor"
+                    )
+                  }
                 />
                 <Row
                   label="Enrollment status"
@@ -1669,7 +1687,20 @@ export default function UserProfilePage() {
       {isStudent ? (
         <>
           <div className="glass-card p-5">
-            <h3 className="mb-3 font-semibold">Courses</h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Courses</h3>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  hydrateForm(report);
+                  setEditing(true);
+                }}
+              >
+                Change teacher / courses
+              </Button>
+            </div>
             <ul className="space-y-2 text-sm">
               {report.courses.map((c) => (
                 <li
@@ -1677,7 +1708,12 @@ export default function UserProfilePage() {
                   className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 first:border-0 first:pt-0"
                 >
                   <span>
-                    <span className="font-medium text-slate-900">{c.title}</span>
+                    <Link
+                      href={`/courses/${c.id}`}
+                      className="font-medium text-slate-900 hover:text-blue-700"
+                    >
+                      {c.title}
+                    </Link>
                     {c.batch ? `, ${c.batch}` : ""}
                     <span className="mt-0.5 block text-xs text-slate-500">
                       {c.teacherName ? `Teacher: ${c.teacherName} · ` : ""}
@@ -1732,30 +1768,94 @@ export default function UserProfilePage() {
       ) : (
         <div className="space-y-4">
           {isTeacher ? (
-            <div className="glass-card p-5">
-              <h3 className="mb-3 font-semibold">Taught courses</h3>
-              <ul className="space-y-2 text-sm">
-                {(report.taughtCourses || []).map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex justify-between border-t border-slate-100 pt-2 first:border-0 first:pt-0"
-                  >
-                    <span>
-                      {c.title}
-                      {c.batch ? `, ${c.batch}` : ""}
-                    </span>
-                    <span className="font-medium">
-                      {c.enrolledCount} students
-                    </span>
-                  </li>
-                ))}
-                {(report.taughtCourses || []).length === 0 ? (
-                  <li className="text-slate-500">
-                    No courses assigned. Set Instructor on a course.
-                  </li>
-                ) : null}
-              </ul>
-            </div>
+            <>
+              <div className="glass-card p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">Taught courses</h3>
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href="/courses">Open courses</Link>
+                  </Button>
+                </div>
+                <ul className="space-y-2 text-sm">
+                  {(report.taughtCourses || []).map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex justify-between gap-3 border-t border-slate-100 pt-2 first:border-0 first:pt-0"
+                    >
+                      <span>
+                        <Link
+                          href={`/courses/${c.id}`}
+                          className="font-medium text-slate-900 hover:text-blue-700"
+                        >
+                          {c.title}
+                        </Link>
+                        {c.batch ? `, ${c.batch}` : ""}
+                      </span>
+                      <span className="font-medium whitespace-nowrap">
+                        {c.enrolledCount} student
+                        {c.enrolledCount === 1 ? "" : "s"}
+                      </span>
+                    </li>
+                  ))}
+                  {(report.taughtCourses || []).length === 0 ? (
+                    <li className="text-slate-500">
+                      No courses assigned yet. Set this teacher as Instructor
+                      on a course, or assign students from a student profile.
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+              <div className="glass-card p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">
+                    Students ({report.teachingStudents?.length ?? 0})
+                  </h3>
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href="/students">Open students</Link>
+                  </Button>
+                </div>
+                <ul className="space-y-2 text-sm">
+                  {(report.teachingStudents || []).map((st) => (
+                    <li
+                      key={st.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 first:border-0 first:pt-0"
+                    >
+                      <span>
+                        <Link
+                          href={`/users/${st.id}`}
+                          className="font-medium text-slate-900 hover:text-blue-700"
+                        >
+                          {st.name}
+                        </Link>
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {st.email}
+                        </span>
+                      </span>
+                      <span className="text-right text-xs text-slate-500">
+                        {st.courses.map((c, i) => (
+                          <span key={c.id}>
+                            {i > 0 ? ", " : ""}
+                            <Link
+                              href={`/courses/${c.id}`}
+                              className="hover:text-blue-700"
+                            >
+                              {c.title}
+                            </Link>
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                  {(report.teachingStudents || []).length === 0 ? (
+                    <li className="text-slate-500">
+                      No students assigned yet. Open a student profile and set
+                      “Assigned teacher” to this teacher, or set the course
+                      Instructor.
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            </>
           ) : null}
           {isIntern ? (
             <div className="glass-card p-5">
@@ -1853,7 +1953,7 @@ export default function UserProfilePage() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-3 border-t border-slate-100 pt-2 first:border-0 first:pt-0">
       <dt className="text-slate-500">{label}</dt>

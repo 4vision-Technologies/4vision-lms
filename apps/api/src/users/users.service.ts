@@ -306,6 +306,7 @@ export class UsersService {
                 select: {
                   paidAmount: true,
                   userId: true,
+                  teacherId: true,
                   user: {
                     select: {
                       id: true,
@@ -323,7 +324,22 @@ export class UsersService {
           teachingEnrollments: {
             where: { user: { accountType: "STUDENT" } },
             include: {
-              course: { select: { id: true, title: true, batchLabel: true, totalFee: true } },
+              course: {
+                select: {
+                  id: true,
+                  title: true,
+                  batchLabel: true,
+                  totalFee: true,
+                  sections: {
+                    select: {
+                      id: true,
+                      title: true,
+                      topics: { select: { id: true, title: true } },
+                    },
+                    orderBy: { sortOrder: "asc" },
+                  },
+                },
+              },
               user: {
                 select: {
                   id: true,
@@ -357,8 +373,20 @@ export class UsersService {
     const topicIdsForTeachers = new Set<string>();
     for (const u of items) {
       for (const c of u.instructedCourses) {
-        for (const e of c.enrollments) studentIdsForTeachers.add(e.userId);
+        for (const e of c.enrollments) {
+          // An explicit Enrollment.teacherId overrides the course instructor.
+          if (!e.teacherId || e.teacherId === u.id) {
+            studentIdsForTeachers.add(e.userId);
+          }
+        }
         for (const s of c.sections) {
+          for (const t of s.topics) topicIdsForTeachers.add(t.id);
+        }
+      }
+      for (const te of u.teachingEnrollments) {
+        if (te.teacherId !== u.id) continue;
+        studentIdsForTeachers.add(te.userId);
+        for (const s of te.course.sections) {
           for (const t of s.topics) topicIdsForTeachers.add(t.id);
         }
       }
@@ -426,59 +454,130 @@ export class UsersService {
                   courses.length
               );
 
+        type TeachingEnrollmentRow = {
+          id: string;
+          name: string;
+          email: string;
+          status: string;
+          totalCourseFee: number | null;
+          monthlyFee: number | null;
+          paidAmount: number;
+          courseId: string;
+          courseTitle: string;
+          courseBatch: string | null;
+          courseTotalFee: number;
+        };
+        type TeachingCourseBucket = {
+          id: string;
+          title: string;
+          batch: string | null;
+          topics: { id: string; title: string }[];
+          studentIds: Set<string>;
+        };
+
+        const effectiveStudents = new Map<string, TeachingEnrollmentRow>();
+        const teachingCourses = new Map<string, TeachingCourseBucket>();
+
+        // Courses this user instructs (students without a teacher override).
+        for (const c of u.instructedCourses) {
+          teachingCourses.set(c.id, {
+            id: c.id,
+            title: c.title,
+            batch: c.batchLabel,
+            topics: c.sections.flatMap((s) => s.topics),
+            studentIds: new Set(),
+          });
+          for (const e of c.enrollments) {
+            if (e.teacherId && e.teacherId !== u.id) continue;
+            const key = `${c.id}:${e.user.id}`;
+            if (!effectiveStudents.has(key)) {
+              effectiveStudents.set(key, {
+                id: e.user.id,
+                name: e.user.fullName,
+                email: e.user.email,
+                status: e.user.status,
+                totalCourseFee: e.user.totalCourseFee ?? null,
+                monthlyFee: e.user.monthlyFee ?? null,
+                paidAmount: e.paidAmount ?? 0,
+                courseId: c.id,
+                courseTitle: c.title,
+                courseBatch: c.batchLabel,
+                courseTotalFee: c.totalFee ?? 0,
+              });
+            }
+            teachingCourses.get(c.id)!.studentIds.add(e.user.id);
+          }
+        }
+
+        // Per-student teacher assignments (including courses instructed by others).
+        const assignedCourseTitles: string[] = [];
+        for (const te of u.teachingEnrollments) {
+          const c = te.course;
+          if (!assignedCourseTitles.includes(c.title)) {
+            assignedCourseTitles.push(c.title);
+          }
+          if (te.teacherId !== u.id) continue;
+          if (!teachingCourses.has(c.id)) {
+            teachingCourses.set(c.id, {
+              id: c.id,
+              title: c.title,
+              batch: c.batchLabel,
+              topics: c.sections.flatMap((s) => s.topics),
+              studentIds: new Set(),
+            });
+          }
+          teachingCourses.get(c.id)!.studentIds.add(te.user.id);
+          const key = `${c.id}:${te.user.id}`;
+          if (!effectiveStudents.has(key)) {
+            effectiveStudents.set(key, {
+              id: te.user.id,
+              name: te.user.fullName,
+              email: te.user.email,
+              status: te.user.status,
+              totalCourseFee: te.user.totalCourseFee ?? null,
+              monthlyFee: te.user.monthlyFee ?? null,
+              paidAmount: te.paidAmount ?? 0,
+              courseId: c.id,
+              courseTitle: c.title,
+              courseBatch: c.batchLabel,
+              courseTotalFee: c.totalFee ?? 0,
+            });
+          }
+        }
+
         const studentMap = new Map<
           string,
           { id: string; name: string; email: string; status: string }
         >();
         let totalPaid = 0;
         let totalFees = 0;
+        for (const st of effectiveStudents.values()) {
+          if (!studentMap.has(st.id)) {
+            studentMap.set(st.id, {
+              id: st.id,
+              name: st.name,
+              email: st.email,
+              status: st.status,
+            });
+          }
+          totalPaid += st.paidAmount;
+          totalFees +=
+            st.totalCourseFee ?? st.courseTotalFee ?? st.monthlyFee ?? 0;
+        }
+
         const topicTitles: string[] = [];
         const taughtTopicTitles: string[] = [];
         let topicsTotal = 0;
         let topicsTaught = 0;
-
-        for (const c of u.instructedCourses) {
-          for (const e of c.enrollments) {
-            totalPaid += e.paidAmount ?? 0;
-            totalFees +=
-              e.user.totalCourseFee ?? c.totalFee ?? e.user.monthlyFee ?? 0;
-            if (!studentMap.has(e.user.id)) {
-              studentMap.set(e.user.id, {
-                id: e.user.id,
-                name: e.user.fullName,
-                email: e.user.email,
-                status: e.user.status,
-              });
+        for (const c of teachingCourses.values()) {
+          for (const t of c.topics) {
+            topicsTotal += 1;
+            topicTitles.push(t.title);
+            if (taughtTopicHits.has(t.id)) {
+              topicsTaught += 1;
+              taughtTopicTitles.push(t.title);
             }
           }
-          for (const s of c.sections) {
-            for (const t of s.topics) {
-              topicsTotal += 1;
-              topicTitles.push(t.title);
-              if (taughtTopicHits.has(t.id)) {
-                topicsTaught += 1;
-                taughtTopicTitles.push(t.title);
-              }
-            }
-          }
-        }
-        // Per-student teacher assignments (including courses taught by others).
-        const assignedCourseTitles: string[] = [];
-        for (const te of u.teachingEnrollments) {
-          if (!assignedCourseTitles.includes(te.course.title)) {
-            assignedCourseTitles.push(te.course.title);
-          }
-          if (!studentMap.has(te.user.id)) {
-            studentMap.set(te.user.id, {
-              id: te.user.id,
-              name: te.user.fullName,
-              email: te.user.email,
-              status: te.user.status,
-            });
-          }
-          totalPaid += te.paidAmount ?? 0;
-          totalFees +=
-            te.user.totalCourseFee ?? te.course.totalFee ?? te.user.monthlyFee ?? 0;
         }
 
         const students = [...studentMap.values()];
@@ -523,17 +622,14 @@ export class UsersService {
                 ),
           progressPercent,
           pendingEnrollmentRequests: u.enrollmentRequests.length,
-          taughtCourses: u.instructedCourses.map((c) => ({
+          taughtCourses: [...teachingCourses.values()].map((c) => ({
             id: c.id,
             title: c.title,
-            batch: c.batchLabel,
-            studentCount: c.enrollments.length,
-            topicsTotal: c.sections.reduce((n, s) => n + s.topics.length, 0),
-            topicsTaught: c.sections.reduce(
-              (n, s) =>
-                n + s.topics.filter((t) => taughtTopicHits.has(t.id)).length,
-              0
-            ),
+            batch: c.batch,
+            studentCount: c.studentIds.size,
+            topicsTotal: c.topics.length,
+            topicsTaught: c.topics.filter((t) => taughtTopicHits.has(t.id))
+              .length,
           })),
           teachingStats: {
             studentCount: students.length,
@@ -1708,6 +1804,7 @@ export class UsersService {
       const wantedSet = new Set(wanted);
       const toRemove = [...currentIds].filter((cid) => !wantedSet.has(cid));
       const toAdd = wanted.filter((cid) => !currentIds.has(cid));
+      const addedCourseTitles: string[] = [];
       if (toRemove.length) {
         const removedCourses = await this.prisma.course.findMany({
           where: { id: { in: toRemove } },
@@ -1778,50 +1875,78 @@ export class UsersService {
           body: `You have been enrolled in ${course.title}.`,
           data: { event: "course_assigned", courseId: course.id },
         });
+        addedCourseTitles.push(course.title);
+      }
+      if (requestedTeacherId && addedCourseTitles.length) {
+        this.realtime.emitToUser(requestedTeacherId, "teaching:updated", {
+          event: "student_assigned",
+          studentId: id,
+        });
+        await this.notifications.notifyUser({
+          userId: requestedTeacherId,
+          title: "New student assigned",
+          body: `${studentName} was enrolled in ${addedCourseTitles.join(", ")}.`,
+          type: NotificationType.GENERAL,
+          data: { event: "student_assigned", studentId: id },
+        });
       }
     }
 
     if (isStudentAccount && requestedTeacherId !== undefined) {
       const current = await this.prisma.enrollment.findMany({
         where: { userId: id },
-        select: { teacherId: true },
-      });
-      for (const row of current) {
-        if (row.teacherId && row.teacherId !== requestedTeacherId) {
-          affectedTeacherIds.add(row.teacherId);
-        }
-      }
-      await this.prisma.enrollment.updateMany({
-        where: { userId: id },
-        data: { teacherId: requestedTeacherId },
-      });
-      if (requestedTeacherId) affectedTeacherIds.add(requestedTeacherId);
-      const teacher = requestedTeacherId
-        ? await this.prisma.user.findUnique({
-            where: { id: requestedTeacherId },
-            select: { fullName: true },
-          })
-        : null;
-      enrollmentEvents.push({
-        userId: id,
-        event: "teacher_assigned",
-        title: requestedTeacherId ? "Teacher assigned" : "Teacher updated",
-        body: requestedTeacherId
-          ? `${teacher?.fullName ?? "A teacher"} has been assigned to you.`
-          : "Your assigned teacher has been updated.",
-        data: {
-          event: "teacher_assigned",
-          teacherId: requestedTeacherId ?? "",
+        select: {
+          teacherId: true,
+          course: { select: { instructorId: true } },
         },
       });
-      if (requestedTeacherId) {
-        await this.notifications.notifyUser({
-          userId: requestedTeacherId,
-          title: "New student assigned",
-          body: `${studentName} has been assigned to you.`,
-          type: NotificationType.GENERAL,
-          data: { event: "student_assigned", studentId: id },
+      const changes = current.filter((row) => {
+        const before = row.teacherId ?? row.course.instructorId ?? null;
+        const after = requestedTeacherId ?? row.course.instructorId ?? null;
+        return before !== after;
+      });
+      if (changes.length > 0) {
+        for (const row of current) {
+          const before = row.teacherId ?? row.course.instructorId ?? null;
+          const after = requestedTeacherId ?? row.course.instructorId ?? null;
+          if (before === after) continue;
+          if (before) affectedTeacherIds.add(before);
+        }
+        await this.prisma.enrollment.updateMany({
+          where: { userId: id },
+          data: { teacherId: requestedTeacherId },
         });
+        const teacher = requestedTeacherId
+          ? await this.prisma.user.findUnique({
+              where: { id: requestedTeacherId },
+              select: { fullName: true },
+            })
+          : null;
+        enrollmentEvents.push({
+          userId: id,
+          event: "teacher_assigned",
+          title: requestedTeacherId ? "Teacher assigned" : "Teacher updated",
+          body: requestedTeacherId
+            ? `${teacher?.fullName ?? "A teacher"} has been assigned to you.`
+            : "Your assigned teacher has been updated.",
+          data: {
+            event: "teacher_assigned",
+            teacherId: requestedTeacherId ?? "",
+          },
+        });
+        if (requestedTeacherId) {
+          this.realtime.emitToUser(requestedTeacherId, "teaching:updated", {
+            event: "student_assigned",
+            studentId: id,
+          });
+          await this.notifications.notifyUser({
+            userId: requestedTeacherId,
+            title: "New student assigned",
+            body: `${studentName} has been assigned to you.`,
+            type: NotificationType.GENERAL,
+            data: { event: "student_assigned", studentId: id },
+          });
+        }
       }
     }
 

@@ -134,7 +134,7 @@ export class ReportsService {
       .filter((f) => f.status !== FeeStatus.PAID)
       .reduce((s, f) => s + f.amount, 0);
 
-    const [tasks, projects, taughtCourses] = await Promise.all([
+    const [tasks, projects, teachingRows] = await Promise.all([
       this.prisma.task.findMany({
         where: {
           OR: [{ assigneeId: userId }, { createdById: userId }],
@@ -152,15 +152,77 @@ export class ReportsService {
         orderBy: { updatedAt: "desc" },
       }),
       this.prisma.course.findMany({
-        where: { instructorId: userId },
+        where: {
+          OR: [
+            { instructorId: userId },
+            {
+              enrollments: {
+                some: { teacherId: userId, user: { accountType: "STUDENT" } },
+              },
+            },
+          ],
+        },
         select: {
           id: true,
           title: true,
           batchLabel: true,
-          _count: { select: { enrollments: true } },
+          instructorId: true,
+          enrollments: {
+            where: { user: { accountType: "STUDENT" } },
+            select: {
+              teacherId: true,
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  email: true,
+                  status: true,
+                },
+              },
+            },
+          },
         },
+        orderBy: { title: "asc" },
       }),
     ]);
+
+    // Teaching load: courses instructed by this user plus per-student teacher
+    // assignments, counting only students whose effective teacher is this user.
+    const teachingStudentsMap = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        email: string;
+        status: string;
+        courses: Array<{ id: string; title: string }>;
+      }
+    >();
+    const taughtCourses = teachingRows.map((c) => {
+      const effective = c.enrollments.filter(
+        (e) => (e.teacherId ?? c.instructorId) === userId
+      );
+      for (const e of effective) {
+        const row = teachingStudentsMap.get(e.user.id) ?? {
+          id: e.user.id,
+          name: e.user.fullName,
+          email: e.user.email,
+          status: e.user.status,
+          courses: [],
+        };
+        if (!row.courses.some((x) => x.id === c.id)) {
+          row.courses.push({ id: c.id, title: c.title });
+        }
+        teachingStudentsMap.set(e.user.id, row);
+      }
+      return {
+        id: c.id,
+        title: c.title,
+        batch: c.batchLabel,
+        enrolledCount: effective.length,
+      };
+    });
+    const teachingStudents = [...teachingStudentsMap.values()];
 
     return {
       user: {
@@ -242,12 +304,8 @@ export class ReportsService {
         progressPercent: p.progressPercent,
         deadline: p.deadline?.toISOString().slice(0, 10) ?? null,
       })),
-      taughtCourses: taughtCourses.map((c) => ({
-        id: c.id,
-        title: c.title,
-        batch: c.batchLabel,
-        enrolledCount: c._count.enrollments,
-      })),
+      taughtCourses,
+      teachingStudents,
     };
   }
 }
