@@ -100,17 +100,33 @@ export function courseToEditorValue(course: {
     topics: { id: string; title: string; minutes?: number }[];
   }[];
 }): CourseEditorValue {
+  const durationMonths = Math.max(1, course.durationMonths || 1);
+  const monthlyFee = Math.max(0, course.monthlyFee || 0);
+  const installmentCount = Math.max(
+    1,
+    Math.round(course.installmentCount || durationMonths)
+  );
+  const totalFee =
+    course.totalFee > 0 ? course.totalFee : monthlyFee * durationMonths;
+  const rawInstallmentFee = Math.max(0, course.installmentFee || 0);
+  const installmentFee =
+    rawInstallmentFee > 0 &&
+    (totalFee <= 0 || rawInstallmentFee * installmentCount <= totalFee)
+      ? rawInstallmentFee
+      : totalFee > 0
+        ? Math.round(totalFee / installmentCount)
+        : 0;
   return {
     title: course.title,
     category: course.category,
     batchLabel: course.batch ?? "",
     description: course.description ?? "",
     thumbnailUrl: course.thumbnailUrl ?? "",
-    durationMonths: course.durationMonths,
-    monthlyFee: course.monthlyFee,
-    installmentFee: course.installmentFee,
-    installmentCount: course.installmentCount ?? 2,
-    totalFee: course.totalFee,
+    durationMonths,
+    monthlyFee,
+    installmentFee,
+    installmentCount,
+    totalFee,
     published: course.published,
     allowEnrollmentRequests: course.allowEnrollmentRequests ?? false,
     instructorId: course.instructorId ?? "",
@@ -131,17 +147,33 @@ export function courseToEditorValue(course: {
 }
 
 export function editorValueToPayload(value: CourseEditorValue) {
+  const durationMonths = Math.max(1, Math.round(Number(value.durationMonths) || 1));
+  const monthlyFee = Math.max(0, Number(value.monthlyFee) || 0);
+  const installmentCount = Math.max(
+    1,
+    Math.round(Number(value.installmentCount) || 1)
+  );
+  const totalFee =
+    Number(value.totalFee) > 0
+      ? Number(value.totalFee)
+      : monthlyFee * durationMonths;
+  const installmentFee =
+    Number(value.installmentFee) > 0
+      ? Number(value.installmentFee)
+      : totalFee > 0
+        ? Math.round(totalFee / installmentCount)
+        : 0;
   return {
     title: value.title.trim(),
     category: value.category.trim() || "General",
     batchLabel: value.batchLabel.trim() || null,
     description: value.description.trim() || null,
     thumbnailUrl: value.thumbnailUrl.trim() || null,
-    durationMonths: Number(value.durationMonths) || 1,
-    monthlyFee: Number(value.monthlyFee) || 0,
-    installmentFee: Number(value.installmentFee) || 0,
-    installmentCount: Math.max(1, Number(value.installmentCount) || 2),
-    totalFee: Number(value.totalFee) || 0,
+    durationMonths,
+    monthlyFee,
+    installmentFee,
+    installmentCount,
+    totalFee,
     published: value.published,
     allowEnrollmentRequests: value.allowEnrollmentRequests,
     instructorId: value.instructorId.trim() || null,
@@ -247,13 +279,64 @@ export function CourseEditor({
   }, []);
 
   const suggestedTotal = useMemo(
-    () => value.monthlyFee * Math.max(1, value.durationMonths),
+    () =>
+      Math.max(0, value.monthlyFee || 0) *
+      Math.max(1, value.durationMonths || 1),
     [value.monthlyFee, value.durationMonths]
   );
+  const effectiveTotal = value.totalFee > 0 ? value.totalFee : suggestedTotal;
   const suggestedInstallment = useMemo(() => {
-    const count = Math.max(1, value.installmentCount || 2);
-    return Math.round((value.monthlyFee || 0) / count);
-  }, [value.monthlyFee, value.installmentCount]);
+    const count = Math.max(1, value.installmentCount || 1);
+    return Math.round(effectiveTotal / count);
+  }, [effectiveTotal, value.installmentCount]);
+
+  /**
+   * Keep fee fields consistent while editing: monthly × months drives the
+   * total, and the per-installment amount follows total ÷ count. Typing a
+   * manual installment amount is preserved until total/count changes again.
+   */
+  const applyFeeChange = (patch: {
+    durationMonths?: number;
+    monthlyFee?: number;
+    installmentCount?: number;
+    totalFee?: number;
+    installmentFee?: number;
+  }) => {
+    const durationMonths = Math.max(
+      1,
+      Math.round(patch.durationMonths ?? value.durationMonths ?? 1)
+    );
+    const monthlyFee = Math.max(
+      0,
+      patch.monthlyFee ?? value.monthlyFee ?? 0
+    );
+    const installmentCount = Math.max(
+      1,
+      Math.round(patch.installmentCount ?? value.installmentCount ?? 1)
+    );
+    const totalFee =
+      patch.totalFee !== undefined
+        ? Math.max(0, patch.totalFee)
+        : patch.durationMonths !== undefined || patch.monthlyFee !== undefined
+          ? monthlyFee * durationMonths
+          : value.totalFee > 0
+            ? value.totalFee
+            : monthlyFee * durationMonths;
+    const recomputeInstallment = patch.installmentFee === undefined;
+    const installmentFee = recomputeInstallment
+      ? totalFee > 0
+        ? Math.round(totalFee / installmentCount)
+        : 0
+      : Math.max(0, patch.installmentFee ?? 0);
+    onChange({
+      ...value,
+      durationMonths,
+      monthlyFee,
+      installmentCount,
+      totalFee,
+      installmentFee,
+    });
+  };
 
   const categoryOptions = useMemo(() => {
     const names = new Set(categories);
@@ -357,7 +440,9 @@ export function CourseEditor({
             type="number"
             min={1}
             value={value.durationMonths}
-            onChange={(e) => set("durationMonths", Number(e.target.value))}
+            onChange={(e) =>
+              applyFeeChange({ durationMonths: Number(e.target.value) })
+            }
           />
         </div>
         <div className="space-y-2">
@@ -366,7 +451,9 @@ export function CourseEditor({
             type="number"
             min={0}
             value={value.monthlyFee}
-            onChange={(e) => set("monthlyFee", Number(e.target.value))}
+            onChange={(e) =>
+              applyFeeChange({ monthlyFee: Number(e.target.value) })
+            }
           />
         </div>
         <div className="space-y-2">
@@ -375,7 +462,9 @@ export function CourseEditor({
             type="number"
             min={1}
             value={value.installmentCount}
-            onChange={(e) => set("installmentCount", Number(e.target.value))}
+            onChange={(e) =>
+              applyFeeChange({ installmentCount: Number(e.target.value) })
+            }
           />
           <p className="text-xs text-slate-500">
             Suggested per installment ~ Rs {suggestedInstallment.toLocaleString()}
@@ -387,7 +476,9 @@ export function CourseEditor({
             type="number"
             min={0}
             value={value.installmentFee}
-            onChange={(e) => set("installmentFee", Number(e.target.value))}
+            onChange={(e) =>
+              applyFeeChange({ installmentFee: Number(e.target.value) })
+            }
           />
         </div>
         <div className="space-y-2">
@@ -396,12 +487,14 @@ export function CourseEditor({
             type="number"
             min={0}
             value={value.totalFee}
-            onChange={(e) => set("totalFee", Number(e.target.value))}
+            onChange={(e) =>
+              applyFeeChange({ totalFee: Number(e.target.value) })
+            }
           />
           <button
             type="button"
             className="text-xs font-medium text-blue-600 hover:underline"
-            onClick={() => set("totalFee", suggestedTotal)}
+            onClick={() => applyFeeChange({ totalFee: suggestedTotal })}
           >
             Use monthly × months = Rs {suggestedTotal.toLocaleString()}
           </button>

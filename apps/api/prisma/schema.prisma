@@ -60,6 +60,13 @@ enum EnrollmentRequestStatus {
   REJECTED
 }
 
+enum EnrollmentStatus {
+  ACTIVE
+  PENDING
+  COMPLETED
+  SUSPENDED
+}
+
 enum TicketKind {
   REPORT
   COMPLAIN
@@ -199,6 +206,7 @@ model User {
   attendanceReminders AttendanceReminder[]
   enrollmentRequests  EnrollmentRequest[] @relation("EnrollmentRequester")
   reviewedEnrollments EnrollmentRequest[] @relation("EnrollmentReviewer")
+  teachingEnrollments Enrollment[]        @relation("EnrollmentTeacher")
   instructedCourses   Course[]            @relation("CourseInstructor")
   createdQuizzes      Quiz[]              @relation("QuizCreator")
   quizAttempts        QuizAttempt[]
@@ -368,11 +376,19 @@ model Enrollment {
   courseId  String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  /// Per-student assigned teacher. Null falls back to Course.instructorId.
+  teacherId String?
+  teacher   User?    @relation("EnrollmentTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  status    EnrollmentStatus @default(ACTIVE)
+  startDate DateTime? @db.Date
   paidAmount Int     @default(0)
   feeStatus FeeStatus @default(DUE)
   enrolledAt DateTime @default(now())
 
   @@unique([userId, courseId])
+  @@index([teacherId])
+  @@index([courseId])
+  @@index([status])
 }
 
 model TopicProgress {

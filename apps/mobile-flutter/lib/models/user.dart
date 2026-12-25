@@ -9,6 +9,7 @@ class AppUser {
   final String? batch;
   final String? phone;
   final int attendancePercent;
+
   /// Server-synced profile photo (data URL).
   final String? profileImage;
 
@@ -79,6 +80,16 @@ class AppUser {
         'profileImage': profileImage,
       };
 
+  static String? _stringOrLabel(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return value;
+    if (value is Map) {
+      final label = value['name'] ?? value['code'];
+      return label?.toString();
+    }
+    return value.toString();
+  }
+
   factory AppUser.fromApi(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as String,
@@ -86,8 +97,8 @@ class AppUser {
       email: json['email'] as String,
       role: (json['role'] ?? json['accountType'] ?? 'STUDENT') as String,
       track: json['track'] as String?,
-      department: json['department'] as String?,
-      batch: json['batch'] as String?,
+      department: _stringOrLabel(json['department']),
+      batch: _stringOrLabel(json['batch']),
       phone: json['phone'] as String?,
       attendancePercent: (json['attendancePercent'] as num?)?.toInt() ?? 0,
       profileImage: json['profileImage'] as String?,

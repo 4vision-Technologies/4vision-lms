@@ -10,7 +10,7 @@ import {
   MinLength,
 } from "class-validator";
 import { Type } from "class-transformer";
-import { AccountStatus, AccountType, PaymentPlanType } from "@prisma/client";
+import { AccountStatus, AccountType, EnrollmentStatus, PaymentPlanType } from "@prisma/client";
 
 export class CreateUserDto {
   @IsString()
@@ -68,6 +68,26 @@ export class CreateUserDto {
   @IsArray()
   @IsString({ each: true })
   courseIds?: string[];
+
+  /** Student: assigned teacher (STAFF user). */
+  @IsOptional()
+  @IsString()
+  teacherId?: string | null;
+
+  /** Student: enrollment lifecycle status. */
+  @IsOptional()
+  @IsEnum(EnrollmentStatus)
+  enrollmentStatus?: EnrollmentStatus;
+
+  /** Student: enrollment date (ISO date). */
+  @IsOptional()
+  @IsString()
+  enrollmentStartDate?: string;
+
+  /** Student: course start date (ISO date). */
+  @IsOptional()
+  @IsString()
+  courseStartDate?: string;
 
   @IsOptional()
   @IsInt()
@@ -209,6 +229,26 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   courseIds?: string[];
+
+  /** Student: assign/remove a teacher on all enrollments (null removes). */
+  @IsOptional()
+  @IsString()
+  teacherId?: string | null;
+
+  /** Student: set lifecycle status on all enrollments. */
+  @IsOptional()
+  @IsEnum(EnrollmentStatus)
+  enrollmentStatus?: EnrollmentStatus;
+
+  /** Student: enrollment date (ISO date). */
+  @IsOptional()
+  @IsString()
+  enrollmentStartDate?: string | null;
+
+  /** Student: course start date (ISO date). */
+  @IsOptional()
+  @IsString()
+  courseStartDate?: string | null;
 }
 
 export class SendCredentialsDto {

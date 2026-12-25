@@ -133,6 +133,18 @@ export default function CoursesPage() {
     load().catch(() => {});
   }, [load]);
 
+  useEffect(() => {
+    const onCourse = () => {
+      load().catch(() => {});
+    };
+    window.addEventListener("lms:course-updated", onCourse);
+    window.addEventListener("lms:enrollment-updated", onCourse);
+    return () => {
+      window.removeEventListener("lms:course-updated", onCourse);
+      window.removeEventListener("lms:enrollment-updated", onCourse);
+    };
+  }, [load]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {

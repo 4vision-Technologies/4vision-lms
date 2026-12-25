@@ -79,6 +79,20 @@ export function connectAdminRealtime(opts: {
   socket.on("user:updated", onUserEvent);
   socket.on("user:created", onUserEvent);
 
+  const forward = (socketEvent: string, domEvent: string) => {
+    socket?.on(socketEvent, (payload: Record<string, unknown>) => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(domEvent, { detail: payload }));
+      }
+    });
+  };
+  forward("enrollment:updated", "lms:enrollment-updated");
+  forward("course:updated", "lms:course-updated");
+  forward("course_updated", "lms:course-updated");
+  forward("fees:updated", "lms:fees-updated");
+  forward("teaching:updated", "lms:teaching-updated");
+  forward("attendance:updated", "lms:attendance-updated");
+
   return () => {
     socket?.disconnect();
     socket = null;

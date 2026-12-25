@@ -81,6 +81,18 @@ export default function EnrollmentRequestsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const onEnrollment = () => {
+      void load();
+    };
+    window.addEventListener("lms:enrollment-updated", onEnrollment);
+    window.addEventListener("lms:user-updated", onEnrollment);
+    return () => {
+      window.removeEventListener("lms:enrollment-updated", onEnrollment);
+      window.removeEventListener("lms:user-updated", onEnrollment);
+    };
+  }, [load]);
+
   const counts = useMemo(() => {
     const all = rows.length;
     return { all, shown: rows.length };

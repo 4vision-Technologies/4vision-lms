@@ -136,6 +136,23 @@ class NotificationRouter {
     if (ev == 'course_updated' || upper == 'COURSE') {
       return 0; // courses live on Home / pushed detail
     }
+    if (ev == 'enrollment_approved' ||
+        ev == 'enrollment_assigned' ||
+        ev == 'enrollment_rejected' ||
+        ev == 'course_assigned' ||
+        ev == 'teacher_assigned' ||
+        ev == 'student_assigned' ||
+        ev == 'student_unassigned' ||
+        ev == 'course_removed' ||
+        ev == 'enrollment_status') {
+      return 0;
+    }
+    if (ev == 'fee_configured' ||
+        ev == 'fee_updated' ||
+        ev == 'payment_approved' ||
+        ev == 'payment_rejected') {
+      return 3; // Fees tab
+    }
     if (ev == 'project_assigned' || ev == 'project_updated') {
       return 1; // intern projects tab (or tasks tab for staff)
     }

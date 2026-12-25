@@ -11,6 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import {
   AccountStatus,
   AccountType,
+  EnrollmentStatus,
   NotificationType,
   Prisma,
 } from "@prisma/client";
@@ -118,6 +119,100 @@ export class UsersService {
     return `${appUrl}/accept-invitation?token=${encodeURIComponent(token)}`;
   }
 
+  /** Validate an assigned teacher is a staff/admin account (null clears it). */
+  private async resolveTeacherId(
+    teacherId?: string | null
+  ): Promise<string | null> {
+    const id = (teacherId ?? "").trim();
+    if (!id) return null;
+    const teacher = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, accountType: true },
+    });
+    if (!teacher) throw new BadRequestException("Assigned teacher not found");
+    if (
+      teacher.accountType !== AccountType.STAFF &&
+      teacher.accountType !== AccountType.SUPER_ADMIN
+    ) {
+      throw new BadRequestException(
+        "Assigned teacher must be a teacher/staff account"
+      );
+    }
+    return teacher.id;
+  }
+
+  /** Compact profile payload broadcast over Socket.IO to user + admin rooms. */
+  private userEventPayload(u: {
+    id: string;
+    name?: string;
+    fullName?: string;
+    email: string;
+    accountType: string;
+    status: string;
+    phone: string | null;
+    track: string | null;
+    designation: string | null;
+    department: string | null;
+    batch: string | null;
+    profileImage: string | null;
+    roles: string[];
+  }) {
+    return {
+      userId: u.id,
+      id: u.id,
+      fullName: u.fullName ?? u.name ?? "",
+      name: u.name ?? u.fullName ?? "",
+      email: u.email,
+      accountType: u.accountType,
+      role: u.accountType,
+      status: u.status,
+      phone: u.phone,
+      track: u.track,
+      designation: u.designation,
+      department: u.department,
+      batch: u.batch,
+      profileImage: u.profileImage,
+      roles: u.roles,
+    };
+  }
+
+  /** Seed one current-month fee case for a newly enrolled student course. */
+  private async seedInitialFeeCase(
+    studentId: string,
+    course: { id: string; title: string },
+    amount: number,
+    dueDay: number,
+    feeStartDate?: string | Date | null
+  ) {
+    if (!amount || amount <= 0) return null;
+    const now = new Date();
+    const monthLabel = now.toLocaleString("en-US", {
+      month: "short",
+      year: "numeric",
+    });
+    const existing = await this.prisma.feeCase.findFirst({
+      where: { studentId, courseId: course.id, month: monthLabel },
+      select: { id: true },
+    });
+    if (existing) return existing;
+    const dueDate = new Date(now.getFullYear(), now.getMonth(), dueDay);
+    return this.prisma.feeCase.create({
+      data: {
+        studentId,
+        courseId: course.id,
+        courseTitle: course.title,
+        month: monthLabel,
+        amount,
+        status: "DUE",
+        dueDate,
+        monthlyFee: amount,
+        dueDay,
+        billingStart: feeStartDate ? new Date(feeStartDate) : now,
+      },
+      select: { id: true },
+    });
+  }
+
   private async createInvitation(userId: string, createdById?: string) {
     const ttlHours = Number(this.config.get("INVITATION_TTL_HOURS") ?? 24);
     const token = randomBytes(32).toString("hex");
@@ -185,6 +280,7 @@ export class UsersService {
                   sections: { select: { topics: { select: { id: true } } } },
                 },
               },
+              teacher: { select: { id: true, fullName: true } },
             },
           },
           enrollmentRequests: {
@@ -206,6 +302,7 @@ export class UsersService {
                 orderBy: { sortOrder: "asc" },
               },
               enrollments: {
+                where: { user: { accountType: "STUDENT" } },
                 select: {
                   paidAmount: true,
                   userId: true,
@@ -219,6 +316,23 @@ export class UsersService {
                       status: true,
                     },
                   },
+                },
+              },
+            },
+          },
+          teachingEnrollments: {
+            where: { user: { accountType: "STUDENT" } },
+            include: {
+              course: { select: { id: true, title: true, batchLabel: true, totalFee: true } },
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  email: true,
+                  phone: true,
+                  status: true,
+                  totalCourseFee: true,
+                  monthlyFee: true,
                 },
               },
             },
@@ -294,9 +408,14 @@ export class UsersService {
             title: enr.course.title,
             batch: enr.course.batchLabel,
             enrolledAt: enr.enrolledAt.toISOString().slice(0, 10),
+            startDate: enr.startDate?.toISOString().slice(0, 10) ?? null,
+            status: enr.status,
             feeStatus: enr.feeStatus,
+            paidAmount: enr.paidAmount,
+            teacherId: enr.teacherId ?? null,
+            teacherName: enr.teacher?.fullName ?? null,
             progressPercent,
-            enrollmentStatus: "ENROLLED" as const,
+            enrollmentStatus: enr.status,
           };
         });
         const progressPercent =
@@ -343,6 +462,24 @@ export class UsersService {
             }
           }
         }
+        // Per-student teacher assignments (including courses taught by others).
+        const assignedCourseTitles: string[] = [];
+        for (const te of u.teachingEnrollments) {
+          if (!assignedCourseTitles.includes(te.course.title)) {
+            assignedCourseTitles.push(te.course.title);
+          }
+          if (!studentMap.has(te.user.id)) {
+            studentMap.set(te.user.id, {
+              id: te.user.id,
+              name: te.user.fullName,
+              email: te.user.email,
+              status: te.user.status,
+            });
+          }
+          totalPaid += te.paidAmount ?? 0;
+          totalFees +=
+            te.user.totalCourseFee ?? te.course.totalFee ?? te.user.monthlyFee ?? 0;
+        }
 
         const students = [...studentMap.values()];
 
@@ -378,7 +515,12 @@ export class UsersService {
           assignedCourses:
             courses.length > 0
               ? courses.map((c) => c.title)
-              : u.instructedCourses.map((c) => c.title),
+              : Array.from(
+                  new Set([
+                    ...u.instructedCourses.map((c) => c.title),
+                    ...assignedCourseTitles,
+                  ])
+                ),
           progressPercent,
           pendingEnrollmentRequests: u.enrollmentRequests.length,
           taughtCourses: u.instructedCourses.map((c) => ({
@@ -434,9 +576,43 @@ export class UsersService {
         department: true,
         batch: true,
         invitations: { orderBy: { createdAt: "desc" }, take: 5 },
+        enrollments: {
+          orderBy: { enrolledAt: "desc" },
+          include: {
+            course: {
+              select: {
+                id: true,
+                title: true,
+                batchLabel: true,
+                instructorId: true,
+                monthlyFee: true,
+                totalFee: true,
+                durationMonths: true,
+                instructor: { select: { id: true, fullName: true } },
+              },
+            },
+            teacher: { select: { id: true, fullName: true, email: true } },
+          },
+        },
       },
     });
     if (!u) throw new NotFoundException("User not found");
+    const enrolledCourses = u.enrollments.map((e) => ({
+      id: e.course.id,
+      courseId: e.course.id,
+      title: e.course.title,
+      batch: e.course.batchLabel,
+      enrolledAt: e.enrolledAt.toISOString().slice(0, 10),
+      startDate: e.startDate?.toISOString().slice(0, 10) ?? null,
+      status: e.status,
+      feeStatus: e.feeStatus,
+      paidAmount: e.paidAmount,
+      teacherId: e.teacherId ?? e.course.instructorId ?? null,
+      teacherName:
+        e.teacher?.fullName ?? e.course.instructor?.fullName ?? null,
+    }));
+    const assignedTeacher =
+      u.enrollments.find((e) => e.teacher)?.teacher ?? null;
     return {
       id: u.id,
       name: u.fullName,
@@ -465,6 +641,33 @@ export class UsersService {
       batchName: u.batch?.name ?? null,
       batchId: u.batchId,
       roles: u.roles.map((r) => r.role.code),
+      courses: enrolledCourses,
+      enrollments: u.enrollments.map((e) => ({
+        id: e.id,
+        courseId: e.courseId,
+        courseTitle: e.course.title,
+        teacherId: e.teacherId,
+        status: e.status,
+        startDate: e.startDate?.toISOString().slice(0, 10) ?? null,
+        enrolledAt: e.enrolledAt.toISOString(),
+      })),
+      assignedTeacher: assignedTeacher
+        ? {
+            id: assignedTeacher.id,
+            name: assignedTeacher.fullName,
+            email: assignedTeacher.email,
+          }
+        : u.enrollments[0]?.course.instructor
+          ? {
+              id: u.enrollments[0].course.instructor.id,
+              name: u.enrollments[0].course.instructor.fullName,
+              email: null,
+            }
+          : null,
+      teacherId:
+        assignedTeacher?.id ??
+        u.enrollments[0]?.course.instructorId ??
+        null,
       invitedAt: u.invitedAt,
       activatedAt: u.activatedAt,
       credentialsSentAt: u.credentialsSentAt,
@@ -1105,14 +1308,42 @@ export class UsersService {
       },
     });
 
-    const courseIds = Array.from(
-      new Set((dto.courseIds ?? []).filter((x) => typeof x === "string" && x.trim()))
-    );
+    // Courses / teachers only apply to student accounts — staff and interns
+    // must never be enrolled as students.
+    const isStudent = dto.accountType === AccountType.STUDENT;
+    const teacherId = isStudent
+      ? await this.resolveTeacherId(dto.teacherId)
+      : null;
+    const enrollmentDate = dto.enrollmentStartDate
+      ? new Date(dto.enrollmentStartDate)
+      : null;
+    const startDate = dto.courseStartDate
+      ? new Date(dto.courseStartDate)
+      : null;
+    const courseIds = isStudent
+      ? Array.from(
+          new Set(
+            (dto.courseIds ?? []).filter(
+              (x) => typeof x === "string" && x.trim()
+            )
+          )
+        )
+      : [];
+    const dueDay = dto.feeDueDay ?? 5;
     for (const courseId of courseIds) {
-      const course = await this.prisma.course.findUnique({ where: { id: courseId } });
+      const course = await this.prisma.course.findUnique({
+        where: { id: courseId },
+      });
       if (!course) continue;
       await this.prisma.enrollment.create({
-        data: { userId: user.id, courseId },
+        data: {
+          userId: user.id,
+          courseId,
+          teacherId,
+          status: dto.enrollmentStatus ?? EnrollmentStatus.ACTIVE,
+          startDate,
+          ...(enrollmentDate ? { enrolledAt: enrollmentDate } : {}),
+        },
       });
       await this.prisma.enrollmentRequest.upsert({
         where: { userId_courseId: { userId: user.id, courseId } },
@@ -1129,37 +1360,44 @@ export class UsersService {
           adminNote: "Assigned on user create",
         },
       });
+      const amount = dto.monthlyFee ?? course.monthlyFee;
+      await this.seedInitialFeeCase(
+        user.id,
+        course,
+        amount,
+        dueDay,
+        dto.feeStartDate ?? enrollmentDate
+      );
     }
-
-    // Seed first fee case for primary course when student fee is configured.
-    if (
-      dto.accountType === AccountType.STUDENT &&
-      dto.monthlyFee &&
-      courseIds[0]
-    ) {
-      const course = await this.prisma.course.findUnique({
-        where: { id: courseIds[0] },
+    if (isStudent && courseIds.length) {
+      await this.notifications.notifyUser({
+        userId: user.id,
+        title: "Courses assigned",
+        body: `${courseIds.length} course${courseIds.length > 1 ? "s" : ""} assigned to your account. Open the app to view your classes.`,
+        type: NotificationType.GENERAL,
+        data: { event: "enrollment_assigned", courseId: courseIds[0] },
       });
-      const now = new Date();
-      const monthLabel = now.toLocaleString("en-US", {
-        month: "short",
-        year: "numeric",
-      });
-      const dueDay = dto.feeDueDay ?? 5;
-      const dueDate = new Date(now.getFullYear(), now.getMonth(), dueDay);
-      await this.prisma.feeCase.create({
+    }
+    if (teacherId) {
+      await this.notifications.notifyUser({
+        userId: teacherId,
+        title: "New student assigned",
+        body: `${user.fullName} has been assigned to you.`,
+        type: NotificationType.GENERAL,
         data: {
+          event: "student_assigned",
           studentId: user.id,
-          courseId: courseIds[0],
-          courseTitle: course?.title ?? "Course",
-          month: monthLabel,
-          amount: dto.monthlyFee,
-          status: "DUE",
-          dueDate,
-          monthlyFee: dto.monthlyFee,
-          dueDay,
-          billingStart: dto.feeStartDate ? new Date(dto.feeStartDate) : now,
         },
+      });
+      this.realtime.emitToUser(teacherId, "teaching:updated", {
+        event: "student_assigned",
+        studentId: user.id,
+      });
+    }
+    if (isStudent && courseIds.length) {
+      this.realtime.emitToAdmins("enrollment:updated", {
+        userId: user.id,
+        action: "assigned",
       });
     }
 
@@ -1241,13 +1479,23 @@ export class UsersService {
       },
     });
     const updated = await this.getById(userId);
+    const payload = this.userEventPayload(updated);
     if (profileImage !== undefined) {
       this.realtime.emitToAdmins("profile:updated", {
         userId,
         profileImage: updated.profileImage ?? null,
         name: updated.name,
       });
+      this.realtime.emitToAdmins("user:updated", payload);
     }
+    // Keep the user's own devices in sync (name/photo/phone).
+    this.realtime.emitToUser(userId, "user:updated", payload);
+    this.realtime.emitToUser(userId, "profile:updated", {
+      userId,
+      profileImage: updated.profileImage ?? null,
+      name: updated.name,
+      phone: updated.phone ?? null,
+    });
     return updated;
   }
 
@@ -1270,6 +1518,31 @@ export class UsersService {
     if (dto.accountType === AccountType.SUPER_ADMIN) {
       throw new BadRequestException("Cannot set SUPER_ADMIN via this endpoint");
     }
+
+    const nextAccountType = dto.accountType ?? existing.accountType;
+    const isStudentAccount = nextAccountType === AccountType.STUDENT;
+    if (
+      !isStudentAccount &&
+      dto.teacherId !== undefined &&
+      (dto.teacherId ?? "").trim()
+    ) {
+      throw new BadRequestException(
+        "Teachers can only be assigned to student accounts"
+      );
+    }
+    if (
+      !isStudentAccount &&
+      Array.isArray(dto.courseIds) &&
+      dto.courseIds.some((x) => typeof x === "string" && x.trim())
+    ) {
+      throw new BadRequestException(
+        "Courses can only be assigned to student accounts"
+      );
+    }
+    const requestedTeacherId =
+      dto.teacherId !== undefined && isStudentAccount
+        ? await this.resolveTeacherId(dto.teacherId)
+        : undefined;
 
     // Teachers/staff cannot escalate or demote roles — admin only.
     if (
@@ -1373,6 +1646,20 @@ export class UsersService {
 
     await this.prisma.user.update({ where: { id }, data });
 
+    const accountTypeChanged =
+      dto.accountType !== undefined && dto.accountType !== existing.accountType;
+    if (accountTypeChanged && !isStudentAccount) {
+      // Role changed away from STUDENT: student-only enrollments no longer apply.
+      await this.prisma.$transaction([
+        this.prisma.enrollment.deleteMany({ where: { userId: id } }),
+        this.prisma.enrollmentRequest.deleteMany({ where: { userId: id } }),
+      ]);
+      this.realtime.emitToAdmins("enrollment:updated", {
+        userId: id,
+        action: "role_changed",
+      });
+    }
+
     if (dto.status === AccountStatus.INACTIVE) {
       // Suspension must end active sessions immediately.
       await this.prisma.refreshToken.updateMany({
@@ -1380,13 +1667,6 @@ export class UsersService {
         data: { revokedAt: new Date() },
       });
     }
-    if (dto.status !== undefined && dto.status !== existing.status) {
-      this.realtime.emitToAdmins("user:updated", {
-        userId: id,
-        status: dto.status,
-      });
-    }
-
     if (passwordChanged) {
       // Drop old sessions + open invites/reset tokens so the new password is authoritative.
       await this.prisma.refreshToken.updateMany({
@@ -1403,22 +1683,48 @@ export class UsersService {
       });
     }
 
-    if (dto.courseIds !== undefined) {
+    type EnrollmentNotice = {
+      userId: string;
+      event: string;
+      title: string;
+      body: string;
+      data: Record<string, string>;
+    };
+    const enrollmentEvents: EnrollmentNotice[] = [];
+    const affectedTeacherIds = new Set<string>();
+    const studentName =
+      (typeof data.fullName === "string" && data.fullName) ||
+      existing.fullName;
+
+    if (isStudentAccount && dto.courseIds !== undefined) {
       const wanted = Array.from(
         new Set(dto.courseIds.filter((x) => typeof x === "string" && x.trim()))
       );
       const current = await this.prisma.enrollment.findMany({
         where: { userId: id },
-        select: { courseId: true },
+        select: { courseId: true, teacherId: true },
       });
       const currentIds = new Set(current.map((c) => c.courseId));
       const wantedSet = new Set(wanted);
       const toRemove = [...currentIds].filter((cid) => !wantedSet.has(cid));
       const toAdd = wanted.filter((cid) => !currentIds.has(cid));
       if (toRemove.length) {
+        const removedCourses = await this.prisma.course.findMany({
+          where: { id: { in: toRemove } },
+          select: { id: true, title: true },
+        });
         await this.prisma.enrollment.deleteMany({
           where: { userId: id, courseId: { in: toRemove } },
         });
+        for (const c of removedCourses) {
+          enrollmentEvents.push({
+            userId: id,
+            event: "course_removed",
+            title: "Course removed",
+            body: `${c.title} was removed from your courses.`,
+            data: { event: "course_removed", courseId: c.id },
+          });
+        }
       }
       for (const courseId of toAdd) {
         const course = await this.prisma.course.findUnique({
@@ -1426,7 +1732,18 @@ export class UsersService {
         });
         if (!course) continue;
         await this.prisma.enrollment.create({
-          data: { userId: id, courseId },
+          data: {
+            userId: id,
+            courseId,
+            teacherId: requestedTeacherId ?? null,
+            status: dto.enrollmentStatus ?? EnrollmentStatus.ACTIVE,
+            startDate: dto.courseStartDate
+              ? new Date(dto.courseStartDate)
+              : null,
+            ...(dto.enrollmentStartDate
+              ? { enrolledAt: new Date(dto.enrollmentStartDate) }
+              : {}),
+          },
         });
         await this.prisma.enrollmentRequest.upsert({
           where: { userId_courseId: { userId: id, courseId } },
@@ -1443,10 +1760,194 @@ export class UsersService {
             adminNote: "Assigned by admin",
           },
         });
+        const amount =
+          existing.monthlyFee ??
+          (typeof dto.monthlyFee === "number" ? dto.monthlyFee : null) ??
+          course.monthlyFee;
+        await this.seedInitialFeeCase(
+          id,
+          course,
+          amount,
+          existing.feeDueDay ?? 5,
+          existing.feeStartDate ?? null
+        );
+        enrollmentEvents.push({
+          userId: id,
+          event: "course_assigned",
+          title: "New course assigned",
+          body: `You have been enrolled in ${course.title}.`,
+          data: { event: "course_assigned", courseId: course.id },
+        });
       }
     }
 
-    return this.getById(id);
+    if (isStudentAccount && requestedTeacherId !== undefined) {
+      const current = await this.prisma.enrollment.findMany({
+        where: { userId: id },
+        select: { teacherId: true },
+      });
+      for (const row of current) {
+        if (row.teacherId && row.teacherId !== requestedTeacherId) {
+          affectedTeacherIds.add(row.teacherId);
+        }
+      }
+      await this.prisma.enrollment.updateMany({
+        where: { userId: id },
+        data: { teacherId: requestedTeacherId },
+      });
+      if (requestedTeacherId) affectedTeacherIds.add(requestedTeacherId);
+      const teacher = requestedTeacherId
+        ? await this.prisma.user.findUnique({
+            where: { id: requestedTeacherId },
+            select: { fullName: true },
+          })
+        : null;
+      enrollmentEvents.push({
+        userId: id,
+        event: "teacher_assigned",
+        title: requestedTeacherId ? "Teacher assigned" : "Teacher updated",
+        body: requestedTeacherId
+          ? `${teacher?.fullName ?? "A teacher"} has been assigned to you.`
+          : "Your assigned teacher has been updated.",
+        data: {
+          event: "teacher_assigned",
+          teacherId: requestedTeacherId ?? "",
+        },
+      });
+      if (requestedTeacherId) {
+        await this.notifications.notifyUser({
+          userId: requestedTeacherId,
+          title: "New student assigned",
+          body: `${studentName} has been assigned to you.`,
+          type: NotificationType.GENERAL,
+          data: { event: "student_assigned", studentId: id },
+        });
+      }
+    }
+
+    if (isStudentAccount && dto.enrollmentStatus !== undefined) {
+      await this.prisma.enrollment.updateMany({
+        where: { userId: id },
+        data: { status: dto.enrollmentStatus },
+      });
+      enrollmentEvents.push({
+        userId: id,
+        event: "enrollment_status",
+        title: "Enrollment status updated",
+        body: `Your enrollment status is now ${dto.enrollmentStatus}.`,
+        data: {
+          event: "enrollment_status",
+          status: dto.enrollmentStatus,
+        },
+      });
+    }
+
+    if (isStudentAccount && dto.courseStartDate !== undefined) {
+      await this.prisma.enrollment.updateMany({
+        where: { userId: id },
+        data: {
+          startDate: dto.courseStartDate
+            ? new Date(dto.courseStartDate)
+            : null,
+        },
+      });
+    }
+    if (isStudentAccount && dto.enrollmentStartDate !== undefined) {
+      await this.prisma.enrollment.updateMany({
+        where: { userId: id },
+        data: {
+          enrolledAt: dto.enrollmentStartDate
+            ? new Date(dto.enrollmentStartDate)
+            : new Date(),
+        },
+      });
+    }
+
+    for (const ev of enrollmentEvents) {
+      await this.notifications.notifyUser({
+        userId: ev.userId,
+        title: ev.title,
+        body: ev.body,
+        type: NotificationType.GENERAL,
+        data: ev.data,
+      });
+      this.realtime.emitToUser(ev.userId, "enrollment:updated", {
+        userId: ev.userId,
+        ...ev.data,
+      });
+      if (
+        (ev.event === "course_assigned" ||
+          ev.event === "course_removed") &&
+        ev.data.courseId
+      ) {
+        this.realtime.emitToUser(ev.userId, "course_updated", {
+          courseId: ev.data.courseId,
+          event: ev.event,
+        });
+      }
+    }
+    if (enrollmentEvents.length) {
+      this.realtime.emitToAdmins("enrollment:updated", {
+        userId: id,
+        action: "updated",
+      });
+      this.realtime.emitToAdmins("fees:updated", { studentId: id });
+      this.realtime.emitToUser(id, "fees:updated", { studentId: id });
+    }
+    if (affectedTeacherIds.size) {
+      for (const tid of affectedTeacherIds) {
+        this.realtime.emitToUser(tid, "teaching:updated", {
+          event: "teacher_reassigned",
+          studentId: id,
+        });
+        if (tid !== requestedTeacherId) {
+          await this.notifications.notifyUser({
+            userId: tid,
+            title: "Student reassigned",
+            body: `${studentName} is no longer assigned to you.`,
+            type: NotificationType.GENERAL,
+            data: { event: "student_unassigned", studentId: id },
+          });
+        }
+      }
+    }
+
+    const fresh = await this.getById(id);
+    if (dto.status !== undefined && dto.status !== existing.status) {
+      this.realtime.emitToAdmins("user:updated", {
+        userId: id,
+        status: dto.status,
+      });
+    }
+    const profileTouched =
+      dto.fullName !== undefined ||
+      dto.email !== undefined ||
+      dto.phone !== undefined ||
+      dto.track !== undefined ||
+      dto.designation !== undefined ||
+      dto.experience !== undefined ||
+      dto.bio !== undefined ||
+      dto.profileImage !== undefined ||
+      dto.batchId !== undefined ||
+      dto.departmentId !== undefined ||
+      dto.accountType !== undefined ||
+      dto.status !== undefined;
+    if (profileTouched) {
+      const payload = this.userEventPayload(fresh);
+      this.realtime.emitToUser(id, "user:updated", payload);
+      this.realtime.emitToUser(id, "profile:updated", {
+        userId: id,
+        name: fresh.name,
+        fullName: fresh.fullName,
+        profileImage: fresh.profileImage ?? null,
+        phone: fresh.phone ?? null,
+        accountType: fresh.accountType,
+        status: fresh.status,
+      });
+      this.realtime.emitToAdmins("user:updated", payload);
+    }
+
+    return fresh;
   }
 
   async resendInvitation(id: string, createdById?: string) {

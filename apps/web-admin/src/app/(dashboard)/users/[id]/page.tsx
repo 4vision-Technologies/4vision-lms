@@ -65,6 +65,11 @@ type Report = {
     installment1Amount?: number | null;
     installment2Amount?: number | null;
     courseDurationMonths?: number | null;
+    teacherId?: string | null;
+    teacherName?: string | null;
+    enrollmentStatus?: string | null;
+    enrollmentStartDate?: string | null;
+    courseStartDate?: string | null;
     credentialsSentAt?: string | null;
     credentialsEmailCount?: number;
   };
@@ -79,6 +84,12 @@ type Report = {
     feeStatus?: string | null;
     paidAmount: number;
     totalFee: number;
+    remainingBalance?: number;
+    monthlyFee?: number;
+    enrollmentStatus?: string | null;
+    startDate?: string | null;
+    enrolledAt?: string | null;
+    teacherName?: string | null;
   }>;
   recentAttendance: Array<{
     date: string;
@@ -141,6 +152,21 @@ type RawUser = {
   installment1Amount?: number | null;
   installment2Amount?: number | null;
   courseDurationMonths?: number | null;
+  teacherId?: string | null;
+  assignedTeacher?: {
+    id: string;
+    name: string;
+    email?: string | null;
+  } | null;
+  enrollments?: Array<{
+    id: string;
+    courseId: string;
+    courseTitle?: string;
+    teacherId?: string | null;
+    status?: string;
+    startDate?: string | null;
+    enrolledAt?: string;
+  }>;
   credentialsSentAt?: string | null;
   credentialsEmailCount?: number;
 };
@@ -150,6 +176,13 @@ type BatchOption = {
   code: string;
   name: string;
   departmentName?: string | null;
+};
+
+type TeacherOption = {
+  id: string;
+  fullName?: string;
+  name?: string;
+  email?: string;
 };
 
 function emptyReportFromUser(u: RawUser): Report {
@@ -183,6 +216,12 @@ function emptyReportFromUser(u: RawUser): Report {
       installment1Amount: u.installment1Amount,
       installment2Amount: u.installment2Amount,
       courseDurationMonths: u.courseDurationMonths,
+      teacherId: u.teacherId ?? u.assignedTeacher?.id ?? u.enrollments?.[0]?.teacherId ?? null,
+      teacherName: u.assignedTeacher?.name ?? null,
+      enrollmentStatus: u.enrollments?.[0]?.status ?? null,
+      enrollmentStartDate:
+        u.enrollments?.[0]?.enrolledAt?.slice(0, 10) ?? null,
+      courseStartDate: u.enrollments?.[0]?.startDate ?? null,
       credentialsSentAt: u.credentialsSentAt ?? null,
       credentialsEmailCount: u.credentialsEmailCount ?? 0,
     },
@@ -197,6 +236,8 @@ function emptyReportFromUser(u: RawUser): Report {
 }
 
 function mergeUserDetail(data: Report, detail: RawUser | null): Report {
+  const firstEnr = detail?.enrollments?.[0] ?? null;
+  const reportTeacher = data.courses.find((c) => c.teacherName)?.teacherName;
   return {
     ...data,
     user: {
@@ -214,6 +255,23 @@ function mergeUserDetail(data: Report, detail: RawUser | null): Report {
         detail?.installment2Amount ?? data.user.installment2Amount ?? null,
       courseDurationMonths:
         detail?.courseDurationMonths ?? data.user.courseDurationMonths ?? null,
+      teacherId:
+        detail?.teacherId ??
+        detail?.assignedTeacher?.id ??
+        data.user.teacherId ??
+        null,
+      teacherName:
+        detail?.assignedTeacher?.name ??
+        reportTeacher ??
+        data.user.teacherName ??
+        null,
+      enrollmentStatus:
+        firstEnr?.status ?? data.user.enrollmentStatus ?? null,
+      enrollmentStartDate:
+        firstEnr?.enrolledAt?.slice(0, 10) ??
+        data.user.enrollmentStartDate ??
+        null,
+      courseStartDate: firstEnr?.startDate ?? data.user.courseStartDate ?? null,
       credentialsSentAt:
         detail?.credentialsSentAt ?? data.user.credentialsSentAt ?? null,
       credentialsEmailCount:
@@ -273,6 +331,7 @@ export default function UserProfilePage() {
     []
   );
   const [batchOptions, setBatchOptions] = useState<BatchOption[]>([]);
+  const [staffOptions, setStaffOptions] = useState<TeacherOption[]>([]);
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -290,6 +349,10 @@ export default function UserProfilePage() {
     installment1Amount: "",
     installment2Amount: "",
     courseDurationMonths: "",
+    teacherId: "",
+    enrollmentStatus: "ACTIVE",
+    enrollmentStartDate: "",
+    courseStartDate: "",
     courseIds: [] as string[],
   });
 
@@ -322,6 +385,10 @@ export default function UserProfilePage() {
         r.user.courseDurationMonths != null
           ? String(r.user.courseDurationMonths)
           : "",
+      teacherId: r.user.teacherId || "",
+      enrollmentStatus: r.user.enrollmentStatus || "ACTIVE",
+      enrollmentStartDate: r.user.enrollmentStartDate || "",
+      courseStartDate: r.user.courseStartDate || "",
       courseIds: r.courses.map((c) => c.id),
     });
   }
@@ -432,6 +499,14 @@ export default function UserProfilePage() {
         if (!cancelled) setBatchOptions(batches);
       } catch {
         if (!cancelled) setBatchOptions([]);
+      }
+      try {
+        const staff = await api<{ items: TeacherOption[] }>(
+          "/users?accountType=STAFF&pageSize=100"
+        );
+        if (!cancelled) setStaffOptions(staff.items ?? []);
+      } catch {
+        if (!cancelled) setStaffOptions([]);
       }
     })();
     return () => {
@@ -701,8 +776,18 @@ export default function UserProfilePage() {
         experience: form.experience.trim() || null,
         bio: form.bio.trim() || null,
         batchId: form.batchId.trim() || null,
-        courseIds: form.courseIds,
       };
+      if (form.accountType === "STUDENT") {
+        body.courseIds = form.courseIds;
+        body.teacherId = form.teacherId.trim() || null;
+        body.enrollmentStatus = form.enrollmentStatus || "ACTIVE";
+        if (form.enrollmentStartDate.trim()) {
+          body.enrollmentStartDate = form.enrollmentStartDate.trim();
+        }
+        if (form.courseStartDate.trim()) {
+          body.courseStartDate = form.courseStartDate.trim();
+        }
+      }
       if (form.accountType === "STUDENT") {
         const monthly = Number(form.monthlyFee);
         const total = Number(form.totalCourseFee);
@@ -998,6 +1083,75 @@ export default function UserProfilePage() {
                   </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
+                  <Label>Assigned teacher</Label>
+                  <NativeSelect
+                    value={form.teacherId}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, teacherId: e.target.value }))
+                    }
+                  >
+                    <option value="">Course instructor (default)</option>
+                    {form.teacherId &&
+                    !staffOptions.some((s) => s.id === form.teacherId) ? (
+                      <option value={form.teacherId}>
+                        {report?.user.teacherName || "Current teacher"}
+                      </option>
+                    ) : null}
+                    {staffOptions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.fullName || s.name || s.email}
+                        {s.email ? ` — ${s.email}` : ""}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <p className="text-xs text-slate-500">
+                    Teacher who sees this student in Teaching roster
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Enrollment status</Label>
+                  <NativeSelect
+                    value={form.enrollmentStatus}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        enrollmentStatus: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="ACTIVE">Active</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="SUSPENDED">Suspended</option>
+                  </NativeSelect>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Enrollment date</Label>
+                  <Input
+                    type="date"
+                    value={form.enrollmentStartDate}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        enrollmentStartDate: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Course start date</Label>
+                  <Input
+                    type="date"
+                    value={form.courseStartDate}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        courseStartDate: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
                   <Label>Monthly fee (Rs)</Label>
                   <Input
                     type="number"
@@ -1091,40 +1245,47 @@ export default function UserProfilePage() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>Courses (enrollment)</Label>
-            <p className="text-xs text-slate-500">
-              Select courses this user should be enrolled in
-            </p>
-            <div className="grid max-h-48 gap-2 overflow-y-auto rounded-xl border border-slate-100 p-3 sm:grid-cols-2">
-              {catalog.map((c) => {
-                const checked = form.courseIds.includes(c.id);
-                return (
-                  <label
-                    key={c.id}
-                    className="flex cursor-pointer items-center gap-2 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setForm((f) => ({
-                          ...f,
-                          courseIds: checked
-                            ? f.courseIds.filter((id) => id !== c.id)
-                            : [...f.courseIds, c.id],
-                        }))
-                      }
-                    />
-                    <span>{c.title}</span>
-                  </label>
-                );
-              })}
-              {catalog.length === 0 ? (
-                <p className="text-sm text-slate-400">No courses in catalog</p>
-              ) : null}
+          {form.accountType === "STUDENT" ? (
+            <div className="space-y-2">
+              <Label>Courses (enrollment)</Label>
+              <p className="text-xs text-slate-500">
+                Select courses this student should be enrolled in
+              </p>
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-xl border border-slate-100 p-3 sm:grid-cols-2">
+                {catalog.map((c) => {
+                  const checked = form.courseIds.includes(c.id);
+                  return (
+                    <label
+                      key={c.id}
+                      className="flex cursor-pointer items-center gap-2 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setForm((f) => ({
+                            ...f,
+                            courseIds: checked
+                              ? f.courseIds.filter((id) => id !== c.id)
+                              : [...f.courseIds, c.id],
+                          }))
+                        }
+                      />
+                      <span>{c.title}</span>
+                    </label>
+                  );
+                })}
+                {catalog.length === 0 ? (
+                  <p className="text-sm text-slate-400">No courses in catalog</p>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-xs text-slate-500">
+              Teachers and staff are never enrolled as students. Assign a
+              teacher on the course instead.
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={saving}>
@@ -1352,6 +1513,26 @@ export default function UserProfilePage() {
                 }
               />
             ) : null}
+            {isStudent ? (
+              <>
+                <Row
+                  label="Assigned teacher"
+                  value={u.teacherName || "Course instructor"}
+                />
+                <Row
+                  label="Enrollment status"
+                  value={u.enrollmentStatus || "ACTIVE"}
+                />
+                <Row
+                  label="Enrolled on"
+                  value={u.enrollmentStartDate || "—"}
+                />
+                <Row
+                  label="Course start"
+                  value={u.courseStartDate || "—"}
+                />
+              </>
+            ) : null}
             <Row
               label="Last login"
               value={
@@ -1496,11 +1677,23 @@ export default function UserProfilePage() {
                   className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 first:border-0 first:pt-0"
                 >
                   <span>
-                    {c.title}
+                    <span className="font-medium text-slate-900">{c.title}</span>
                     {c.batch ? `, ${c.batch}` : ""}
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {c.teacherName ? `Teacher: ${c.teacherName} · ` : ""}
+                      {c.enrollmentStatus || "ACTIVE"}
+                      {c.startDate ? ` · starts ${c.startDate}` : ""}
+                    </span>
                   </span>
-                  <span className="font-medium">
+                  <span className="text-right font-medium">
                     {c.progressPercent}%, {c.feeStatus || "—"}
+                    <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                      Paid Rs {c.paidAmount.toLocaleString()} / Total Rs{" "}
+                      {c.totalFee.toLocaleString()}
+                      {typeof c.remainingBalance === "number"
+                        ? ` · Remaining Rs ${c.remainingBalance.toLocaleString()}`
+                        : ""}
+                    </span>
                   </span>
                 </li>
               ))}

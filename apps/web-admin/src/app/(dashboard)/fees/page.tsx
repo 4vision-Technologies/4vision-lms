@@ -176,10 +176,14 @@ function FeesPageInner() {
       load().catch(() => {});
     };
     window.addEventListener("lms:profile-updated", onProfile);
+    window.addEventListener("lms:fees-updated", onProfile);
+    window.addEventListener("lms:enrollment-updated", onProfile);
     return () => {
       cancelled = true;
       window.clearInterval(id);
       window.removeEventListener("lms:profile-updated", onProfile);
+      window.removeEventListener("lms:fees-updated", onProfile);
+      window.removeEventListener("lms:enrollment-updated", onProfile);
     };
   }, [load, show]);
 

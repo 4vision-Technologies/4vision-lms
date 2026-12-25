@@ -350,6 +350,39 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _profileRefreshSeq = 0;
+
+  /// Pull the latest profile (name, phone, avatar, role, batch) from the API
+  /// and persist it so real-time events update the UI without logout/restart.
+  Future<void> refreshProfile() async {
+    final current = _user;
+    if (current == null) return;
+    final seq = ++_profileRefreshSeq;
+    try {
+      final data = await ApiClient.instance.get('/auth/me');
+      if (seq != _profileRefreshSeq) return;
+      if (_user == null || data is! Map) return;
+      final remote = Map<String, dynamic>.from(data);
+      // Keep local-only fields (e.g. attendancePercent) that /auth/me omits.
+      final merged = <String, dynamic>{
+        ...current.toJson(),
+        ...remote,
+      };
+      final updated = AppUser.fromApi(merged);
+      _user = updated;
+      _loginRole = _mapRole(updated.role);
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_kToken);
+      if (token != null) {
+        await _persist(token, merged);
+      }
+      await _loadAvatar();
+      notifyListeners();
+    } catch (_) {
+      // Silent: next realtime/push event or focus will retry.
+    }
+  }
+
   /// Hard-delete on server, then wipe local session — email/password stop working.
   Future<bool> deleteAccount() async {
     if (_user == null) return false;

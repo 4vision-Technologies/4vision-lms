@@ -57,6 +57,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     'taskId': message.data['taskId']?.toString(),
     'feeCaseId': message.data['feeCaseId']?.toString() ??
         message.data['caseId']?.toString(),
+    'courseId': message.data['courseId']?.toString(),
+    'leaveId': message.data['leaveId']?.toString(),
+    'event': message.data['event']?.toString(),
+    'title': title,
+    'body': body,
     'userId': message.data['userId']?.toString(),
   });
 

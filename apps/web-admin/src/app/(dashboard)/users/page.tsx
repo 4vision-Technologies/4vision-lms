@@ -101,6 +101,10 @@ const emptyStudentFee = {
   installment2Amount: "",
   feeStartDate: "",
   feeDueDay: "5",
+  teacherId: "",
+  enrollmentStatus: "ACTIVE",
+  enrollmentStartDate: "",
+  courseStartDate: "",
 };
 
 function assignedCourseLabel(u: UserRow): string {
@@ -170,6 +174,9 @@ function UsersPageInner() {
   const [studentFee, setStudentFee] = useState(emptyStudentFee);
   const [courseOptions, setCourseOptions] = useState<CourseOption[]>([]);
   const [batchOptions, setBatchOptions] = useState<BatchOption[]>([]);
+  const [staffOptions, setStaffOptions] = useState<
+    { id: string; fullName?: string; name?: string; email?: string }[]
+  >([]);
   const [createdCreds, setCreatedCreds] = useState<CredentialView | null>(null);
   const [credsOpen, setCredsOpen] = useState(false);
   const [credsSending, setCredsSending] = useState(false);
@@ -213,6 +220,11 @@ function UsersPageInner() {
     api<BatchOption[]>("/users/meta/batches")
       .then(setBatchOptions)
       .catch(() => setBatchOptions([]));
+    api<{ items: { id: string; fullName?: string; name?: string; email?: string }[] }>(
+      "/users?accountType=STAFF&pageSize=100"
+    )
+      .then((r) => setStaffOptions(r.items ?? []))
+      .catch(() => setStaffOptions([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qFromUrl]);
 
@@ -243,7 +255,11 @@ function UsersPageInner() {
       void load();
     };
     window.addEventListener("lms:user-updated", onUserUpdated);
-    return () => window.removeEventListener("lms:user-updated", onUserUpdated);
+    window.addEventListener("lms:enrollment-updated", onUserUpdated);
+    return () => {
+      window.removeEventListener("lms:user-updated", onUserUpdated);
+      window.removeEventListener("lms:enrollment-updated", onUserUpdated);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -396,6 +412,15 @@ function UsersPageInner() {
         if (studentFee.feeStartDate.trim())
           body.feeStartDate = studentFee.feeStartDate.trim();
         if (feeDueDay !== undefined) body.feeDueDay = feeDueDay;
+        if (studentFee.teacherId.trim())
+          body.teacherId = studentFee.teacherId.trim();
+        body.enrollmentStatus = studentFee.enrollmentStatus || "ACTIVE";
+        if (studentFee.enrollmentStartDate.trim()) {
+          body.enrollmentStartDate = studentFee.enrollmentStartDate.trim();
+        }
+        if (studentFee.courseStartDate.trim()) {
+          body.courseStartDate = studentFee.courseStartDate.trim();
+        }
       }
       const res = await api<{
         user: UserRow;
@@ -680,6 +705,74 @@ function UsersPageInner() {
                   No batches found. Create batches in the system first.
                 </p>
               ) : null}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="student-teacher">Assigned teacher</Label>
+                <NativeSelect
+                  id="student-teacher"
+                  value={studentFee.teacherId}
+                  onChange={(e) =>
+                    setStudentFee((p) => ({ ...p, teacherId: e.target.value }))
+                  }
+                >
+                  <option value="">Course instructor (default)</option>
+                  {staffOptions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.fullName || s.name || s.email}
+                      {s.email ? ` — ${s.email}` : ""}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="student-enrollment-status">
+                  Enrollment status
+                </Label>
+                <NativeSelect
+                  id="student-enrollment-status"
+                  value={studentFee.enrollmentStatus}
+                  onChange={(e) =>
+                    setStudentFee((p) => ({
+                      ...p,
+                      enrollmentStatus: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="ACTIVE">Active</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="SUSPENDED">Suspended</option>
+                </NativeSelect>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="student-enrollment-date">Enrollment date</Label>
+                <Input
+                  id="student-enrollment-date"
+                  type="date"
+                  value={studentFee.enrollmentStartDate}
+                  onChange={(e) =>
+                    setStudentFee((p) => ({
+                      ...p,
+                      enrollmentStartDate: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="student-course-start">Course start date</Label>
+                <Input
+                  id="student-course-start"
+                  type="date"
+                  value={studentFee.courseStartDate}
+                  onChange={(e) =>
+                    setStudentFee((p) => ({
+                      ...p,
+                      courseStartDate: e.target.value,
+                    }))
+                  }
+                />
+              </div>
             </div>
             <div className="space-y-2">
               <Label>Courses</Label>

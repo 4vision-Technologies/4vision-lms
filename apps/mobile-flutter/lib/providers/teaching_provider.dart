@@ -57,9 +57,12 @@ class TeachingCourse {
     if (rawStudents is List) {
       for (final e in rawStudents) {
         if (e is Map) {
-          students.add(
-            TeachingStudent.fromJson(Map<String, dynamic>.from(e)),
-          );
+          final student =
+              TeachingStudent.fromJson(Map<String, dynamic>.from(e));
+          // Defense in depth: only STUDENT accounts belong in a roster.
+          if (student.accountType.toUpperCase() == 'STUDENT') {
+            students.add(student);
+          }
         }
       }
     }
@@ -151,17 +154,14 @@ class AssignedStudentTask {
         timerMinutes: (j['timerMinutes'] as num?)?.toInt() ?? 0,
         spentMinutes: (j['spentMinutes'] as num?)?.toInt() ?? 0,
         chat: ((j['chat'] as List?) ?? const [])
-            .map((e) => TaskThreadMessage.fromJson(
-                Map<String, dynamic>.from(e as Map)))
+            .map((e) =>
+                TaskThreadMessage.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
       );
 
   bool get isDone =>
-      status == 'DONE' ||
-      status == 'REVIEWED' ||
-      reviewStatus == 'APPROVED';
-  bool get isSubmitted =>
-      status == 'SUBMITTED' || submittedAt != null;
+      status == 'DONE' || status == 'REVIEWED' || reviewStatus == 'APPROVED';
+  bool get isSubmitted => status == 'SUBMITTED' || submittedAt != null;
 }
 
 /// Teacher/staff: own courses, students, and assignments they created.
@@ -186,8 +186,14 @@ class TeachingProvider extends ChangeNotifier {
   String get studentQuery => _studentQuery;
   String get assignmentQuery => _assignmentQuery;
 
-  int get totalStudents =>
-      _courses.fold(0, (s, c) => s + c.students.length);
+  int get totalStudents => _courses.fold(
+        0,
+        (s, c) =>
+            s +
+            c.students
+                .where((st) => st.accountType.toUpperCase() == 'STUDENT')
+                .length,
+      );
 
   TeachingCourse? get selectedCourse {
     if (_courses.isEmpty) return null;
@@ -198,9 +204,12 @@ class TeachingProvider extends ChangeNotifier {
   List<TeachingStudent> get filteredStudents {
     final course = selectedCourse;
     if (course == null) return const [];
+    final base = course.students
+        .where((s) => s.accountType.toUpperCase() == 'STUDENT')
+        .toList();
     final q = _studentQuery.trim().toLowerCase();
-    if (q.isEmpty) return course.students;
-    return course.students
+    if (q.isEmpty) return base;
+    return base
         .where(
           (s) =>
               s.name.toLowerCase().contains(q) ||

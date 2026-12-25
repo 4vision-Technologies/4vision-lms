@@ -99,7 +99,17 @@ export class CoursesService {
           sortOrder: number;
         }[];
       }[];
-      enrollments?: { paidAmount: number; feeStatus: string }[] | false;
+      enrollments?:
+        | {
+            paidAmount: number;
+            feeStatus: string;
+            status?: string;
+            startDate?: Date | null;
+            enrolledAt?: Date;
+            teacherId?: string | null;
+            teacher?: { id: string; fullName: string } | null;
+          }[]
+        | false;
       enrollmentRequests?: { status: string }[] | false;
       instructor?: {
         id: string;
@@ -142,12 +152,25 @@ export class CoursesService {
     // Enrolled students see their admin-configured plan when present.
     const monthlyFee =
       enrolled && student?.monthlyFee != null ? student.monthlyFee : c.monthlyFee;
-    const totalFee =
+    const rawTotalFee =
       enrolled && student?.totalCourseFee != null
         ? student.totalCourseFee
         : c.totalFee;
-    let installmentCount = c.installmentCount;
-    let installmentFee = c.installmentFee;
+    const totalFee =
+      rawTotalFee > 0
+        ? rawTotalFee
+        : Math.max(0, monthlyFee) * Math.max(1, c.durationMonths || 1);
+    let installmentCount = Math.max(
+      1,
+      c.installmentCount || c.durationMonths || 1
+    );
+    const rawInstallmentFee = c.installmentFee;
+    let installmentFee =
+      rawInstallmentFee > 0
+        ? rawInstallmentFee
+        : totalFee > 0
+          ? Math.round(totalFee / installmentCount)
+          : 0;
     let paymentType: string | null = null;
     if (enrolled && student) {
       paymentType = student.paymentType;
@@ -157,11 +180,14 @@ export class CoursesService {
         const b = student.installment2Amount ?? 0;
         installmentFee = a || b || Math.round(totalFee / 2);
       } else if (student.paymentType === "MONTHLY") {
-        installmentCount =
-          student.courseDurationMonths ?? c.durationMonths ?? c.installmentCount;
-        installmentFee = monthlyFee || c.installmentFee;
+        installmentCount = Math.max(
+          1,
+          student.courseDurationMonths ?? c.durationMonths ?? installmentCount
+        );
+        installmentFee = monthlyFee || installmentFee;
       }
     }
+    installmentCount = Math.max(1, installmentCount);
 
     const paidAmount = Math.max(
       enrollment?.paidAmount ?? 0,
@@ -209,6 +235,16 @@ export class CoursesService {
       enrolledCount: c._count.enrollments,
       enrolled,
       enrollmentStatus,
+      enrollmentState: enrollment?.status ?? null,
+      enrolledAt: enrollment?.enrolledAt
+        ? enrollment.enrolledAt.toISOString().slice(0, 10)
+        : null,
+      startDate: enrollment?.startDate
+        ? enrollment.startDate.toISOString().slice(0, 10)
+        : null,
+      assignedTeacherId: enrollment?.teacher?.id ?? c.instructorId ?? null,
+      assignedTeacherName:
+        enrollment?.teacher?.fullName ?? c.instructor?.fullName ?? null,
       requestStatus: request?.status ?? null,
       paidAmount,
       feeStatus,
@@ -262,7 +298,14 @@ export class CoursesService {
             include: { topics: true },
             orderBy: { sortOrder: "asc" },
           },
-          enrollments: userId ? { where: { userId } } : false,
+          enrollments: userId
+            ? {
+                where: { userId },
+                include: {
+                  teacher: { select: { id: true, fullName: true } },
+                },
+              }
+            : false,
           enrollmentRequests: userId ? { where: { userId } } : false,
           batch: { select: { code: true, name: true } },
           instructor: {
@@ -365,6 +408,15 @@ export class CoursesService {
     if (!course || !course.published) {
       throw new NotFoundException("Course not found");
     }
+    const requester = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { accountType: true, fullName: true },
+    });
+    if (requester && requester.accountType !== "STUDENT") {
+      throw new ForbiddenException(
+        "Only student accounts can request course enrollment"
+      );
+    }
 
     const existingEnrollment = await this.prisma.enrollment.findUnique({
       where: { userId_courseId: { userId, courseId } },
@@ -410,6 +462,20 @@ export class CoursesService {
         note: note?.trim() || null,
       },
     });
+
+    this.realtime.emitToAdmins("enrollment:updated", {
+      courseId,
+      userId,
+      action: "requested",
+    });
+    await this.notifications
+      .notifyStaffAndAdmins({
+        title: "New enrollment request",
+        body: `${requester?.fullName ?? "A student"} requested enrollment in ${course.title}.`,
+        type: NotificationType.GENERAL,
+        data: { event: "enrollment_requested", courseId, studentId: userId },
+      })
+      .catch(() => undefined);
 
     return {
       status: "REQUEST_PENDING" as EnrollmentStatusLabel,
@@ -482,12 +548,31 @@ export class CoursesService {
   ) {
     const request = await this.prisma.enrollmentRequest.findUnique({
       where: { id: requestId },
-      include: { course: true },
+      include: {
+        course: {
+          include: { instructor: { select: { id: true, fullName: true } } },
+        },
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            accountType: true,
+            monthlyFee: true,
+            feeDueDay: true,
+            feeStartDate: true,
+          },
+        },
+      },
     });
     if (!request) throw new NotFoundException("Enrollment request not found");
     if (request.status !== "PENDING") {
       throw new BadRequestException(
         `Request is already ${request.status.toLowerCase()}`
+      );
+    }
+    if (request.user.accountType !== "STUDENT") {
+      throw new BadRequestException(
+        "Only student accounts can be enrolled in courses"
       );
     }
 
@@ -500,6 +585,30 @@ export class CoursesService {
           reviewedById: reviewerId,
           reviewedAt: new Date(),
         },
+      });
+      const note = adminNote?.trim();
+      await this.notifications
+        .notifyUser({
+          userId: request.userId,
+          title: "Enrollment request declined",
+          body: `Your request for ${request.course.title} was not approved.${note ? ` Note: ${note}` : ""}`,
+          type: NotificationType.GENERAL,
+          data: {
+            event: "enrollment_rejected",
+            courseId: request.courseId,
+            requestId,
+          },
+        })
+        .catch(() => undefined);
+      this.realtime.emitToUser(request.userId, "enrollment:updated", {
+        event: "enrollment_rejected",
+        courseId: request.courseId,
+        requestId,
+      });
+      this.realtime.emitToAdmins("enrollment:updated", {
+        courseId: request.courseId,
+        userId: request.userId,
+        action: "rejected",
       });
       return {
         status: "REJECTED" as EnrollmentStatusLabel,
@@ -528,6 +637,98 @@ export class CoursesService {
         },
       }),
     ]);
+
+    // Seed the first fee case so the student sees a due fee immediately.
+    const amount = request.user.monthlyFee ?? request.course.monthlyFee;
+    if (amount && amount > 0) {
+      const now = new Date();
+      const monthLabel = now.toLocaleString("en-US", {
+        month: "short",
+        year: "numeric",
+      });
+      const existingFee = await this.prisma.feeCase.findFirst({
+        where: {
+          studentId: request.userId,
+          courseId: request.courseId,
+          month: monthLabel,
+        },
+        select: { id: true },
+      });
+      if (!existingFee) {
+        const dueDay = request.user.feeDueDay ?? 5;
+        await this.prisma.feeCase.create({
+          data: {
+            studentId: request.userId,
+            courseId: request.courseId,
+            courseTitle: request.course.title,
+            month: monthLabel,
+            amount,
+            status: "DUE",
+            dueDate: new Date(now.getFullYear(), now.getMonth(), dueDay),
+            monthlyFee: amount,
+            dueDay,
+            billingStart: request.user.feeStartDate ?? now,
+          },
+        });
+      }
+    }
+
+    const teacherName = request.course.instructor?.fullName;
+    await this.notifications
+      .notifyUser({
+        userId: request.userId,
+        title: "Enrollment approved",
+        body: `You are now enrolled in ${request.course.title}.${teacherName ? ` Your teacher is ${teacherName}.` : ""}`,
+        type: NotificationType.GENERAL,
+        data: {
+          event: "enrollment_approved",
+          courseId: request.courseId,
+          requestId,
+        },
+      })
+      .catch(() => undefined);
+    this.realtime.emitToUser(request.userId, "enrollment:updated", {
+      event: "enrollment_approved",
+      courseId: request.courseId,
+      requestId,
+    });
+    this.realtime.emitToUser(request.userId, "course_updated", {
+      event: "enrollment_approved",
+      courseId: request.courseId,
+    });
+    this.realtime.emitToUser(request.userId, "fees:updated", {
+      studentId: request.userId,
+      courseId: request.courseId,
+    });
+    this.realtime.emitToAdmins("enrollment:updated", {
+      courseId: request.courseId,
+      userId: request.userId,
+      action: "approved",
+    });
+    this.realtime.emitToAdmins("fees:updated", {
+      studentId: request.userId,
+      courseId: request.courseId,
+    });
+    if (request.course.instructorId) {
+      this.realtime.emitToUser(request.course.instructorId, "teaching:updated", {
+        event: "student_enrolled",
+        studentId: request.userId,
+        courseId: request.courseId,
+      });
+      await this.notifications
+        .notifyUser({
+          userId: request.course.instructorId,
+          title: "New student enrolled",
+          body: `${request.user.fullName} enrolled in ${request.course.title}.`,
+          type: NotificationType.GENERAL,
+          data: {
+            event: "student_enrolled",
+            studentId: request.userId,
+            courseId: request.courseId,
+          },
+        })
+        .catch(() => undefined);
+    }
 
     return {
       status: "ENROLLED" as EnrollmentStatusLabel,
@@ -843,10 +1044,53 @@ export class CoursesService {
     return { id: created.id, name: created.name };
   }
 
+  /**
+   * Keep fee fields internally consistent: total defaults to monthly × duration,
+   * installment count stays ≥ 1 and installment amount defaults to total/count.
+   */
+  private normalizeCourseFees(input: {
+    durationMonths: number;
+    monthlyFee: number;
+    totalFee: number;
+    installmentFee: number;
+    installmentCount: number;
+  }) {
+    const durationMonths = Math.max(1, Math.round(input.durationMonths || 1));
+    const monthlyFee = Math.max(0, Math.round(input.monthlyFee || 0));
+    const totalFee =
+      input.totalFee > 0
+        ? Math.round(input.totalFee)
+        : monthlyFee * durationMonths;
+    const installmentCount =
+      input.installmentCount > 0
+        ? Math.round(input.installmentCount)
+        : Math.max(1, durationMonths);
+    const installmentFee =
+      input.installmentFee > 0
+        ? Math.round(input.installmentFee)
+        : totalFee > 0
+          ? Math.round(totalFee / installmentCount)
+          : 0;
+    return {
+      durationMonths,
+      monthlyFee,
+      totalFee,
+      installmentFee,
+      installmentCount,
+    };
+  }
+
   async create(data: CourseWriteInput) {
     const title = (data.title || "").trim();
     if (!title) throw new BadRequestException("Title is required");
     const cat = await this.resolveCategory(data.category || "General");
+    const fees = this.normalizeCourseFees({
+      durationMonths: data.durationMonths ?? 3,
+      monthlyFee: data.monthlyFee ?? 0,
+      totalFee: data.totalFee ?? 0,
+      installmentFee: data.installmentFee ?? 0,
+      installmentCount: data.installmentCount ?? 0,
+    });
 
     const course = await this.prisma.course.create({
       data: {
@@ -855,11 +1099,11 @@ export class CoursesService {
         categoryId: cat.id,
         description: data.description ?? null,
         thumbnailUrl: data.thumbnailUrl ?? null,
-        durationMonths: data.durationMonths ?? 3,
-        monthlyFee: data.monthlyFee ?? 0,
-        totalFee: data.totalFee ?? 0,
-        installmentFee: data.installmentFee ?? 0,
-        installmentCount: data.installmentCount ?? 2,
+        durationMonths: fees.durationMonths,
+        monthlyFee: fees.monthlyFee,
+        totalFee: fees.totalFee,
+        installmentFee: fees.installmentFee,
+        installmentCount: fees.installmentCount,
         published: data.published ?? false,
         allowEnrollmentRequests: data.allowEnrollmentRequests ?? false,
         instructorId: data.instructorId ?? null,
@@ -876,7 +1120,9 @@ export class CoursesService {
   }
 
   async update(id: string, data: CourseWriteInput) {
-    await this.prisma.course.findUniqueOrThrow({ where: { id } });
+    const existing = await this.prisma.course.findUniqueOrThrow({
+      where: { id },
+    });
 
     const patch: Record<string, unknown> = {};
     if (data.title !== undefined) patch.title = data.title.trim();
@@ -903,6 +1149,27 @@ export class CoursesService {
     if (data.batchLabel !== undefined) patch.batchLabel = data.batchLabel;
     if (data.startMonth !== undefined) patch.startMonth = data.startMonth;
 
+    const feeTouched =
+      data.durationMonths !== undefined ||
+      data.monthlyFee !== undefined ||
+      data.totalFee !== undefined ||
+      data.installmentFee !== undefined ||
+      data.installmentCount !== undefined;
+    if (feeTouched) {
+      const fees = this.normalizeCourseFees({
+        durationMonths: data.durationMonths ?? existing.durationMonths,
+        monthlyFee: data.monthlyFee ?? existing.monthlyFee,
+        totalFee: data.totalFee ?? existing.totalFee,
+        installmentFee: data.installmentFee ?? existing.installmentFee,
+        installmentCount: data.installmentCount ?? existing.installmentCount,
+      });
+      patch.durationMonths = fees.durationMonths;
+      patch.monthlyFee = fees.monthlyFee;
+      patch.totalFee = fees.totalFee;
+      patch.installmentFee = fees.installmentFee;
+      patch.installmentCount = fees.installmentCount;
+    }
+
     if (Object.keys(patch).length) {
       await this.prisma.course.update({ where: { id }, data: patch });
     }
@@ -913,6 +1180,34 @@ export class CoursesService {
 
     const fresh = await this.get(id, undefined, { includeOutline: true });
     await this.notifyEnrolledOfCourseUpdate(id, fresh);
+
+    // Instructor reassignment: give the new teacher their roster immediately and
+    // refresh the old teacher's list so access is revoked in real time.
+    if (
+      data.instructorId !== undefined &&
+      data.instructorId !== existing.instructorId
+    ) {
+      this.realtime.emitToAdmins("course:updated", { courseId: id });
+      if (existing.instructorId) {
+        this.realtime.emitToUser(existing.instructorId, "teaching:updated", {
+          courseId: id,
+          action: "unassigned",
+        });
+      }
+      if (data.instructorId) {
+        this.realtime.emitToUser(data.instructorId, "teaching:updated", {
+          courseId: id,
+          action: "assigned",
+        });
+        await this.notifications.notifyUser({
+          userId: data.instructorId,
+          title: "Course assigned",
+          body: `You have been assigned as instructor for ${(fresh.title || "a course").trim()}. Open Teaching to view your students.`,
+          type: NotificationType.GENERAL,
+          data: { courseId: id, event: "course_assigned" },
+        });
+      }
+    }
     return fresh;
   }
 
@@ -925,8 +1220,9 @@ export class CoursesService {
       instructorId?: string | null;
     }
   ) {
+    this.realtime.emitToAdmins("course:updated", { courseId });
     const enrollments = await this.prisma.enrollment.findMany({
-      where: { courseId },
+      where: { courseId, user: { accountType: "STUDENT" } },
       select: { userId: true },
     });
     if (!enrollments.length) return;
@@ -944,6 +1240,7 @@ export class CoursesService {
     await Promise.all(
       enrollments.map(async (e) => {
         this.realtime.emitToUser(e.userId, "course_updated", payload);
+        this.realtime.emitToUser(e.userId, "course:updated", payload);
         await this.notifications.notifyUser({
           userId: e.userId,
           title: "Course updated",
@@ -977,13 +1274,29 @@ export class CoursesService {
   }
 
   /**
-   * Teacher roster: courses where this user is instructor (admins see all).
-   * Includes enrolled students for assignment targeting.
+   * Teacher roster: courses where this user is instructor or teaches a student
+   * (admins see all). Only STUDENT accounts are listed, and a teacher only sees
+   * students whose effective teacher (enrollment.teacherId ?? course instructor)
+   * is themselves — so reassignment immediately revokes the old teacher's view.
    */
   async listTeachingRoster(userId: string, accountType: string) {
     const isAdmin = accountType === "SUPER_ADMIN";
     const courses = await this.prisma.course.findMany({
-      where: isAdmin ? undefined : { instructorId: userId },
+      where: isAdmin
+        ? undefined
+        : {
+            OR: [
+              { instructorId: userId },
+              {
+                enrollments: {
+                  some: {
+                    teacherId: userId,
+                    user: { accountType: "STUDENT" },
+                  },
+                },
+              },
+            ],
+          },
       select: {
         id: true,
         title: true,
@@ -991,7 +1304,9 @@ export class CoursesService {
         batchLabel: true,
         instructorId: true,
         enrollments: {
+          where: { user: { accountType: "STUDENT" } },
           include: {
+            teacher: { select: { id: true, fullName: true } },
             user: {
               select: {
                 id: true,
@@ -1007,37 +1322,53 @@ export class CoursesService {
           },
           orderBy: { enrolledAt: "desc" },
         },
-        _count: { select: { enrollments: true } },
       },
       orderBy: { title: "asc" },
     });
 
-    return courses.map((c) => ({
-      id: c.id,
-      title: c.title,
-      category: c.category,
-      batch: c.batchLabel,
-      instructorId: c.instructorId,
-      enrolledCount: c._count.enrollments,
-      students: c.enrollments.map((e) => ({
-        id: e.user.id,
-        name: e.user.fullName,
-        email: e.user.email,
-        phone: e.user.phone,
-        accountType: e.user.accountType,
-        status: e.user.status,
-        profileImage: e.user.profileImage ?? null,
-        batch: e.user.batch?.code ?? c.batchLabel,
-      })),
-    }));
+    return courses
+      .map((c) => {
+        const visible = c.enrollments.filter((e) => {
+          if (isAdmin) return true;
+          const effectiveTeacherId = e.teacherId ?? c.instructorId;
+          return effectiveTeacherId === userId;
+        });
+        return {
+          id: c.id,
+          title: c.title,
+          category: c.category,
+          batch: c.batchLabel,
+          instructorId: c.instructorId,
+          enrolledCount: visible.length,
+          students: visible.map((e) => ({
+            id: e.user.id,
+            name: e.user.fullName,
+            email: e.user.email,
+            phone: e.user.phone,
+            accountType: e.user.accountType,
+            status: e.user.status,
+            profileImage: e.user.profileImage ?? null,
+            batch: e.user.batch?.code ?? c.batchLabel,
+            enrollmentStatus: e.status,
+            startDate: e.startDate?.toISOString().slice(0, 10) ?? null,
+            enrolledAt: e.enrolledAt.toISOString().slice(0, 10),
+            teacherId: e.teacherId ?? c.instructorId ?? null,
+            teacherName: e.teacher?.fullName ?? null,
+            feeStatus: e.feeStatus,
+            paidAmount: e.paidAmount,
+          })),
+        };
+      })
+      .filter((c) => isAdmin || c.students.length > 0);
   }
 
   /** Admin: enrolled students for a course with fee + attendance summary. */
   async listEnrolledStudents(courseId: string) {
     await this.prisma.course.findUniqueOrThrow({ where: { id: courseId } });
     const enrollments = await this.prisma.enrollment.findMany({
-      where: { courseId },
+      where: { courseId, user: { accountType: "STUDENT" } },
       include: {
+        teacher: { select: { id: true, fullName: true } },
         user: {
           include: {
             batch: true,
@@ -1058,7 +1389,11 @@ export class CoursesService {
     });
 
     const pending = await this.prisma.enrollmentRequest.count({
-      where: { courseId, status: "PENDING" },
+      where: {
+        courseId,
+        status: "PENDING",
+        user: { accountType: "STUDENT" },
+      },
     });
 
     const students = enrollments.map((e) => {
@@ -1076,8 +1411,11 @@ export class CoursesService {
         phone: e.user.phone,
         batch: e.user.batch?.code ?? null,
         enrolledAt: e.enrolledAt.toISOString().slice(0, 10),
-        enrollmentStatus: "ENROLLED",
+        startDate: e.startDate?.toISOString().slice(0, 10) ?? null,
+        enrollmentStatus: e.status,
         accountStatus: e.user.status,
+        teacherId: e.teacherId ?? null,
+        teacherName: e.teacher?.fullName ?? null,
         feeStatus: latestFee?.status ?? e.feeStatus,
         paidAmount: e.paidAmount,
         attendancePercent,

@@ -33,12 +33,15 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _obscure = ValueNotifier<bool>(true);
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
+  final _emailAnchor = GlobalKey();
+  final _passwordAnchor = GlobalKey();
+  final _scroll = ScrollController();
   late final AnimationController _enter;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
@@ -46,6 +49,9 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _emailFocus.addListener(_revealFocusedField);
+    _passwordFocus.addListener(_revealFocusedField);
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -66,13 +72,47 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _emailFocus.removeListener(_revealFocusedField);
+    _passwordFocus.removeListener(_revealFocusedField);
     _enter.dispose();
     _email.dispose();
     _password.dispose();
     _obscure.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    // Keyboard open/close changes the viewport — re-reveal the active field.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealFocusedField();
+    });
+  }
+
+  /// Keeps the focused input above the keyboard on small screens.
+  void _revealFocusedField() {
+    final anchor = _emailFocus.hasFocus
+        ? _emailAnchor
+        : _passwordFocus.hasFocus
+            ? _passwordAnchor
+            : null;
+    if (anchor == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = anchor.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: 0.28,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+      );
+    });
   }
 
   Future<void> _submit(BuildContext context) async {
@@ -167,6 +207,7 @@ class _LoginScreenState extends State<LoginScreen>
     return PopScope(
       canPop: false,
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -233,247 +274,272 @@ class _LoginScreenState extends State<LoginScreen>
                 opacity: _fade,
                 child: SlideTransition(
                   position: _slide,
-                  child: Column(
-                    children: [
-                      // Logo at top — splash style.
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(pad, 18, pad, 8),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 128,
-                              height: 128,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.18),
-                                    blurRadius: 22,
-                                    offset: const Offset(0, 10),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+                      final compact =
+                          keyboard > 0 || constraints.maxHeight < 620;
+                      final logoSize = compact ? 84.0 : 128.0;
+                      final markSize = compact ? 58.0 : 92.0;
+                      final topPad = compact ? 8.0 : 18.0;
+                      final bottomPad =
+                          (compact ? 12.0 : 20.0) + pad + keyboard;
+                      final minHeight =
+                          (constraints.maxHeight - topPad - bottomPad)
+                              .clamp(0.0, double.infinity);
+                      return SingleChildScrollView(
+                        controller: _scroll,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding:
+                            EdgeInsets.fromLTRB(pad, topPad, pad, bottomPad),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: minHeight),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // Logo — splash style, compact when keyboard is open.
+                              Column(
+                                children: [
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    width: logoSize,
+                                    height: logoSize,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.18),
+                                          blurRadius: 22,
+                                          offset: const Offset(0, 10),
+                                        ),
+                                      ],
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: FourVisionMark(size: markSize),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    AppBrand.tagline,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color:
+                                          Colors.white.withValues(alpha: 0.75),
+                                    ),
                                   ),
                                 ],
                               ),
-                              alignment: Alignment.center,
-                              child: const FourVisionMark(size: 92),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              AppBrand.tagline,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(alpha: 0.75),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Form centered on screen.
-                      Expanded(
-                        child: Center(
-                          child: SingleChildScrollView(
-                            padding: EdgeInsets.fromLTRB(pad, 8, pad, 20),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 420),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.fromLTRB(
-                                  18,
-                                  22,
-                                  18,
-                                  20,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(24),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.18),
-                                      blurRadius: 32,
-                                      offset: const Offset(0, 14),
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text(
-                                      'Sign in',
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.ink,
-                                        letterSpacing: -0.7,
-                                        height: 1.1,
+                              SizedBox(height: compact ? 14 : 20),
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 420),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    18,
+                                    22,
+                                    18,
+                                    20,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(24),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.18),
+                                        blurRadius: 32,
+                                        offset: const Offset(0, 14),
                                       ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      'Use your 4VISION TECHNOLOGIES account to continue.',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        height: 1.4,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    const Text(
-                                      'CONTINUE AS',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    _RoleCards(
-                                      role: auth.loginRole,
-                                      onChanged: auth.selectLoginRole,
-                                    ),
-                                    const SizedBox(height: 20),
-                                    _LabeledField(
-                                      label: 'Email',
-                                      child: TextField(
-                                        controller: _email,
-                                        focusNode: _emailFocus,
-                                        keyboardType:
-                                            TextInputType.emailAddress,
-                                        textInputAction: TextInputAction.next,
-                                        onSubmitted: (_) =>
-                                            _passwordFocus.requestFocus(),
-                                        cursorColor: AppColors.blue,
-                                        style: const TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.w500,
+                                    ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text(
+                                        'Sign in',
+                                        style: TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w800,
                                           color: AppColors.ink,
-                                        ),
-                                        decoration: _inputDecoration(
-                                          hint: 'you@gmail.com',
-                                          prefix: CupertinoIcons.mail,
+                                          letterSpacing: -0.7,
+                                          height: 1.1,
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    ValueListenableBuilder<bool>(
-                                      valueListenable: _obscure,
-                                      builder: (_, obscure, __) {
-                                        return _LabeledField(
-                                          label: 'Password',
-                                          child: TextField(
-                                            controller: _password,
-                                            focusNode: _passwordFocus,
-                                            obscureText: obscure,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            onSubmitted: (_) =>
-                                                _submit(context),
-                                            cursorColor: AppColors.blue,
-                                            style: const TextStyle(
-                                              fontSize: 15.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: AppColors.ink,
-                                            ),
-                                            decoration: _inputDecoration(
-                                              hint: 'Your password',
-                                              prefix: CupertinoIcons.lock,
-                                              suffix: IconButton(
-                                                onPressed: () =>
-                                                    _obscure.value = !obscure,
-                                                splashRadius: 20,
-                                                icon: Icon(
-                                                  obscure
-                                                      ? CupertinoIcons.eye
-                                                      : CupertinoIcons
-                                                          .eye_slash,
-                                                  color: AppColors.muted,
-                                                  size: 20,
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        'Use your 4VISION TECHNOLOGIES account to continue.',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          height: 1.4,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.muted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 20),
+                                      const Text(
+                                        'CONTINUE AS',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.8,
+                                          color: AppColors.muted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      _RoleCards(
+                                        role: auth.loginRole,
+                                        onChanged: auth.selectLoginRole,
+                                      ),
+                                      const SizedBox(height: 20),
+                                      _LabeledField(
+                                        key: _emailAnchor,
+                                        label: 'Email',
+                                        child: TextField(
+                                          controller: _email,
+                                          focusNode: _emailFocus,
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.next,
+                                          onSubmitted: (_) =>
+                                              _passwordFocus.requestFocus(),
+                                          cursorColor: AppColors.blue,
+                                          style: const TextStyle(
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.ink,
+                                          ),
+                                          decoration: _inputDecoration(
+                                            hint: 'you@gmail.com',
+                                            prefix: CupertinoIcons.mail,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      ValueListenableBuilder<bool>(
+                                        valueListenable: _obscure,
+                                        builder: (_, obscure, __) {
+                                          return _LabeledField(
+                                            key: _passwordAnchor,
+                                            label: 'Password',
+                                            child: TextField(
+                                              controller: _password,
+                                              focusNode: _passwordFocus,
+                                              obscureText: obscure,
+                                              textInputAction:
+                                                  TextInputAction.done,
+                                              onSubmitted: (_) =>
+                                                  _submit(context),
+                                              cursorColor: AppColors.blue,
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.ink,
+                                              ),
+                                              decoration: _inputDecoration(
+                                                hint: 'Your password',
+                                                prefix: CupertinoIcons.lock,
+                                                suffix: IconButton(
+                                                  onPressed: () =>
+                                                      _obscure.value = !obscure,
+                                                  splashRadius: 20,
+                                                  icon: Icon(
+                                                    obscure
+                                                        ? CupertinoIcons.eye
+                                                        : CupertinoIcons
+                                                            .eye_slash,
+                                                    color: AppColors.muted,
+                                                    size: 20,
+                                                  ),
                                                 ),
                                               ),
                                             ),
+                                          );
+                                        },
+                                      ),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: busy
+                                              ? null
+                                              : () => _forgotPassword(context),
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 10,
+                                            ),
+                                            minimumSize: Size.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
                                           ),
-                                        );
-                                      },
-                                    ),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: TextButton(
-                                        onPressed: busy
-                                            ? null
-                                            : () => _forgotPassword(context),
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                            vertical: 10,
-                                          ),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: const Text(
-                                          'Forgot password?',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.blue,
+                                          child: const Text(
+                                            'Forgot password?',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.blue,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      height: 52,
-                                      child: FilledButton(
-                                        onPressed: busy
-                                            ? null
-                                            : () => _submit(context),
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: AppColors.blue,
-                                          foregroundColor: Colors.white,
-                                          disabledBackgroundColor: AppColors
-                                              .blue
-                                              .withValues(alpha: 0.55),
-                                          disabledForegroundColor: Colors.white,
-                                          elevation: 0,
-                                          shadowColor: Colors.transparent,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(28),
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 52,
+                                        child: FilledButton(
+                                          onPressed: busy
+                                              ? null
+                                              : () => _submit(context),
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor: AppColors.blue,
+                                            foregroundColor: Colors.white,
+                                            disabledBackgroundColor: AppColors
+                                                .blue
+                                                .withValues(alpha: 0.55),
+                                            disabledForegroundColor:
+                                                Colors.white,
+                                            elevation: 0,
+                                            shadowColor: Colors.transparent,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(28),
+                                            ),
                                           ),
+                                          child: busy
+                                              ? const SizedBox(
+                                                  width: 22,
+                                                  height: 22,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2.4,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : const Text(
+                                                  'Sign in',
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 16,
+                                                  ),
+                                                ),
                                         ),
-                                        child: busy
-                                            ? const SizedBox(
-                                                width: 22,
-                                                height: 22,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  strokeWidth: 2.4,
-                                                  color: Colors.white,
-                                                ),
-                                              )
-                                            : const Text(
-                                                'Sign in',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 16,
-                                                ),
-                                              ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -523,7 +589,7 @@ class _LabeledField extends StatelessWidget {
   final String label;
   final Widget child;
 
-  const _LabeledField({required this.label, required this.child});
+  const _LabeledField({super.key, required this.label, required this.child});
 
   @override
   Widget build(BuildContext context) {

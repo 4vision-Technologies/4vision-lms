@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -14,6 +15,7 @@ import {
 } from "../common/production-guards";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimeGateway } from "../realtime/realtime.gateway";
 
 @Injectable()
 export class FeesService implements OnModuleInit, OnModuleDestroy {
@@ -23,7 +25,8 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notifications: NotificationsService
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeGateway
   ) {}
 
   onModuleInit() {
@@ -362,15 +365,35 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
     if (status === FeeStatus.WAIVED) data.amountPaid = fee.amountPaid ?? 0;
     await this.prisma.feeCase.update({ where: { id }, data });
     await this.syncEnrollmentPaid(fee.studentId, fee.courseId ?? null);
-    if (status === FeeStatus.PAID) {
-      await this.notifications.notifyUser({
+    const labels: Record<string, string> = {
+      PAID: "Fee approved",
+      WAIVED: "Fee waived",
+      DUE: "Fee marked due",
+      REJECTED: "Payment rejected",
+      SUBMITTED: "Payment submitted",
+    };
+    await this.notifications.notifyUser({
+      userId: fee.studentId,
+      title: labels[status] ?? "Fee updated",
+      body: `${fee.courseTitle} · ${fee.month} — Rs ${fee.amount} is now ${status.toLowerCase()}`,
+      type: "FEE",
+      data: { feeId: fee.id, status, event: "fee_updated" },
+    });
+    const payload = {
+      feeId: fee.id,
+      studentId: fee.studentId,
+      courseId: fee.courseId ?? null,
+      status,
+    };
+    this.realtime.emitToUser(fee.studentId, "fees:updated", payload);
+    if (fee.courseId) {
+      this.realtime.emitToUser(fee.studentId, "enrollment:updated", {
+        courseId: fee.courseId,
         userId: fee.studentId,
-        title: "Fee approved",
-        body: `${fee.courseTitle} · ${fee.month} marked paid`,
-        type: "FEE",
-        data: { feeId: fee.id, status: "PAID" },
+        action: "fee_updated",
       });
     }
+    this.realtime.emitToAdmins("fees:updated", payload);
     return this.get(id);
   }
 
@@ -667,6 +690,26 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         type: NotificationType.FEE,
         data: { feeId: feeCaseId, status: "PAID", event: "payment_approved" },
       });
+      const paidPayload = {
+        feeId: feeCaseId,
+        studentId: fee.studentId,
+        courseId: fee.courseId ?? null,
+        status: "PAID",
+      };
+      this.realtime.emitToUser(fee.studentId, "fees:updated", paidPayload);
+      this.realtime.emitToAdmins("fees:updated", paidPayload);
+      if (fee.courseId) {
+        const coursePayload = {
+          courseId: fee.courseId,
+          userId: fee.studentId,
+          action: "payment_approved",
+        };
+        this.realtime.emitToUser(fee.studentId, "enrollment:updated", coursePayload);
+        this.realtime.emitToUser(fee.studentId, "course_updated", {
+          courseId: fee.courseId,
+          event: "fee_updated",
+        });
+      }
 
       // Add admin message
       await this.prisma.feeMessage.create({
@@ -705,6 +748,14 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         type: NotificationType.FEE,
         data: { feeId: feeCaseId, status: "REJECTED", event: "payment_rejected" },
       });
+      const rejectedPayload = {
+        feeId: feeCaseId,
+        studentId: fee.studentId,
+        courseId: fee.courseId ?? null,
+        status: "REJECTED",
+      };
+      this.realtime.emitToUser(fee.studentId, "fees:updated", rejectedPayload);
+      this.realtime.emitToAdmins("fees:updated", rejectedPayload);
 
       // Add admin message
       await this.prisma.feeMessage.create({
@@ -737,6 +788,17 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
       totalCourseFee?: number;
     },
   ) {
+    const student = await this.prisma.user.findUnique({
+      where: { id: studentId },
+      select: { id: true, fullName: true, accountType: true },
+    });
+    if (!student) throw new NotFoundException("Student not found");
+    if (student.accountType !== "STUDENT") {
+      throw new BadRequestException(
+        "Fee plans can only be configured for student accounts"
+      );
+    }
+
     await this.prisma.user.update({
       where: { id: studentId },
       data: {
@@ -751,7 +813,13 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
+    let course: { id: string; title: string } | null = null;
     if (data.courseId) {
+      course = await this.prisma.course.findUnique({
+        where: { id: data.courseId },
+        select: { id: true, title: true },
+      });
+      if (!course) throw new NotFoundException("Course not found");
       await this.prisma.enrollment.upsert({
         where: {
           userId_courseId: { userId: studentId, courseId: data.courseId },
@@ -759,12 +827,26 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         update: {},
         create: { userId: studentId, courseId: data.courseId },
       });
+      await this.prisma.enrollmentRequest.upsert({
+        where: {
+          userId_courseId: { userId: studentId, courseId: data.courseId },
+        },
+        update: {
+          status: "APPROVED",
+          reviewedAt: new Date(),
+          adminNote: "Enrollment confirmed by admin",
+        },
+        create: {
+          userId: studentId,
+          courseId: data.courseId,
+          status: "APPROVED",
+          reviewedAt: new Date(),
+          adminNote: "Enrollment confirmed by admin",
+        },
+      });
     }
 
     if (data.courseId && data.monthlyFee) {
-      const course = await this.prisma.course.findUnique({
-        where: { id: data.courseId },
-      });
       const now = new Date();
       const monthLabel = now.toLocaleString("en-US", {
         month: "short",
@@ -813,6 +895,34 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    const payload = {
+      userId: studentId,
+      courseId: data.courseId ?? null,
+      action: "fee_configured",
+    };
+    this.realtime.emitToUser(studentId, "fees:updated", payload);
+    this.realtime.emitToUser(studentId, "enrollment:updated", payload);
+    if (data.courseId) {
+      this.realtime.emitToUser(studentId, "course_updated", {
+        courseId: data.courseId,
+        event: "fee_updated",
+      });
+    }
+    this.realtime.emitToAdmins("fees:updated", payload);
+    this.realtime.emitToAdmins("enrollment:updated", payload);
+    await this.notifications.notifyUser({
+      userId: studentId,
+      title: "Fee plan updated",
+      body: data.courseId
+        ? `Your fee plan for ${course?.title ?? "your course"} was updated by admin.`
+        : "Your fee plan was updated by admin. Open Fees to review the details.",
+      type: NotificationType.FEE,
+      data: {
+        feeId: "",
+        courseId: data.courseId ?? "",
+        event: "fee_configured",
+      },
+    });
     return { ok: true };
   }
 

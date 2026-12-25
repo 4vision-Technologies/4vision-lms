@@ -222,8 +222,17 @@ function AttendancePageInner() {
     function onFocus() {
       void load();
     }
+    function onRealtime() {
+      void load();
+    }
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("lms:attendance-updated", onRealtime);
+    window.addEventListener("lms:enrollment-updated", onRealtime);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("lms:attendance-updated", onRealtime);
+      window.removeEventListener("lms:enrollment-updated", onRealtime);
+    };
   }, [load]);
 
   const tabs = useMemo(() => {

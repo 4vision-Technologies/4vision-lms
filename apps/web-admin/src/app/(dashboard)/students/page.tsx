@@ -239,6 +239,20 @@ function StudentsPageInner() {
     return () => window.removeEventListener("lms:profile-updated", onProfile);
   }, [refresh]);
 
+  useEffect(() => {
+    const onUser = () => {
+      void refresh();
+    };
+    window.addEventListener("lms:user-updated", onUser);
+    window.addEventListener("lms:enrollment-updated", onUser);
+    window.addEventListener("lms:course-updated", onUser);
+    return () => {
+      window.removeEventListener("lms:user-updated", onUser);
+      window.removeEventListener("lms:enrollment-updated", onUser);
+      window.removeEventListener("lms:course-updated", onUser);
+    };
+  }, [refresh]);
+
   const tabs = useMemo(
     () => [{ id: "all", title: "All Students", category: "" }, ...courses],
     [courses]

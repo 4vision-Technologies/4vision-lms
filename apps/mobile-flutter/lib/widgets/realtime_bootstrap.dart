@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/attendance_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/course_provider.dart';
 import '../providers/fee_provider.dart';
@@ -49,6 +50,8 @@ class _RealtimeBootstrapState extends State<RealtimeBootstrap> {
     final teaching = context.read<TeachingProvider>();
     RealtimeService.instance.bind(
       ui: context.read<UiProvider>(),
+      auth: auth,
+      attendance: context.read<AttendanceProvider>(),
       notes: notes,
       support: context.read<SupportProvider>(),
       tasks: tasks,
@@ -60,7 +63,8 @@ class _RealtimeBootstrapState extends State<RealtimeBootstrap> {
       onOpen: widget.onOpen,
     );
     PushNotificationService.instance.setOnForegroundRefresh(() {
-      // Keep inbox + courses + fees + leave + dashboards live while app is open.
+      // Keep inbox + profile + courses + fees + leave + dashboards live.
+      unawaited(auth.refreshProfile());
       unawaited(notes.load());
       unawaited(courses.fetchEnrolledCourses());
       unawaited(courses.fetchReportStats());
