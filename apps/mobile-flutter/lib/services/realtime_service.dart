@@ -125,6 +125,8 @@ class RealtimeService {
   void _refreshCourses() {
     final courses = _courses;
     if (courses == null) return;
+    // Teachers/staff use TeachingProvider, not the student catalog endpoints.
+    if (_auth?.user?.isStaff == true) return;
     unawaited(courses.fetchEnrolledCourses());
     unawaited(courses.fetchReportStats());
   }

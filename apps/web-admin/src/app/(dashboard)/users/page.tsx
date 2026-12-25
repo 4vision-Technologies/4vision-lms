@@ -702,7 +702,7 @@ function UsersPageInner() {
               </NativeSelect>
               {batchOptions.length === 0 ? (
                 <p className="text-xs text-slate-500">
-                  No batches found. Create batches in the system first.
+                  No batches found. Create batches from the Batches page.
                 </p>
               ) : null}
             </div>

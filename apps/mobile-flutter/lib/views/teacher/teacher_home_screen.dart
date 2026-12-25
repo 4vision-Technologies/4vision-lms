@@ -11,7 +11,6 @@ import '../../core/constants/app_motion.dart';
 import '../../core/responsive.dart';
 import '../../providers/attendance_provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/course_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/teaching_provider.dart';
@@ -25,6 +24,7 @@ import '../report/report_screen.dart';
 import '../tasks/task_detail_screen.dart';
 import '../tasks/tasks_screen.dart';
 import 'teacher_class_screen.dart';
+import 'teacher_course_editor_screen.dart';
 
 /// Teacher / Staff home — flat, sharp dashboard (no blur / heavy gradients).
 class TeacherHomeScreen extends StatefulWidget {
@@ -47,16 +47,14 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
     });
   }
 
-  /// Teacher home sources only (no student fees / catalog metrics).
+  /// Teacher home sources only (no student catalog / fees).
   Future<void> _hydrate({bool silent = true}) async {
     if (!mounted) return;
-    final courses = context.read<CourseProvider>();
     final teaching = context.read<TeachingProvider>();
     final tasks = context.read<TaskProvider>();
     final attendance = context.read<AttendanceProvider>();
     final notes = context.read<NotificationProvider>();
     await Future.wait([
-      courses.fetchAll(), // search → All Courses
       teaching.load(silent: silent),
       tasks.load(silent: silent),
       attendance.loadMine(),
@@ -337,6 +335,14 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                                 _push(context, const TeacherClassScreen()),
                           ),
                           _actionChip(
+                            'New course',
+                            icon: Icons.add_circle_outline_rounded,
+                            onTap: () => _push(
+                              context,
+                              const TeacherCourseEditorScreen(),
+                            ),
+                          ),
+                          _actionChip(
                             'Attendance',
                             icon: Icons.fingerprint_rounded,
                             badge: attendanceUnread,
@@ -397,6 +403,32 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                       Row(
                         children: [
                           const Expanded(child: _Section('MY BATCHES')),
+                          GestureDetector(
+                            onTap: () => _push(
+                              context,
+                              const TeacherCourseEditorScreen(),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  size: 16,
+                                  color: AppColors.blueDark,
+                                ),
+                                SizedBox(width: 2),
+                                Text(
+                                  'New',
+                                  style: TextStyle(
+                                    color: AppColors.blueDark,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
                           Text(
                             '${myBatches.length}',
                             style: const TextStyle(
@@ -412,7 +444,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            'No batches yet. Ask admin to assign you to a course or set you as course instructor.',
+                            'No courses yet. Tap New course to create your first course with details and a roadmap.',
                             style: TextStyle(
                               color: _slate,
                               fontSize: 13,
@@ -534,7 +566,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 14),
                           child: Text(
-                            'No students yet. Ask admin to assign students or courses to you.',
+                            'No students yet. Add a course above; admin can enroll students into it.',
                             style: TextStyle(
                               color: AppColors.muted,
                               fontSize: 13,

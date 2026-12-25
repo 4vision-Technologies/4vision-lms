@@ -7,6 +7,7 @@ import { AiModule } from "./ai/ai.module";
 import { AssessmentsModule } from "./assessments/assessments.module";
 import { AttendanceModule } from "./attendance/attendance.module";
 import { AuthModule } from "./auth/auth.module";
+import { BatchesModule } from "./batches/batches.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { CoursesModule } from "./courses/courses.module";
@@ -34,6 +35,7 @@ import { UsersModule } from "./users/users.module";
     RealtimeModule,
     AuthModule,
     UsersModule,
+    BatchesModule,
     CoursesModule,
     AttendanceModule,
     FeesModule,

@@ -131,8 +131,7 @@ class _SplashScreenState extends State<SplashScreen>
     unawaited(ApiClient.instance.pingHealth());
 
     // First install only — skip when opened from a push (deep-link).
-    final showOnboarding =
-        !fromNotif && !(await OnboardingPrefs.isCompleted());
+    final showOnboarding = !fromNotif && !(await OnboardingPrefs.isCompleted());
     if (!mounted) return;
 
     if (!fromNotif) {
@@ -161,9 +160,9 @@ class _SplashScreenState extends State<SplashScreen>
       final projects = context.read<ProjectProvider>();
       // Prefetch in background after minimum splash time.
       unawaited(Future.wait([
-        courses.fetchAll(),
+        if (!auth.isStaff) courses.fetchAll(),
         tasks.load(),
-        fees.load(),
+        if (!auth.isStaff) fees.load(),
         if (auth.isStudent || auth.isIntern)
           context.read<LeaveProvider>().load(silent: true),
         attendance.loadMine(),

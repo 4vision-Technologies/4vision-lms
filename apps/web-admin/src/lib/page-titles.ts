@@ -44,6 +44,12 @@ export function pageTitleForPath(pathname: string): {
   if (path.startsWith("/courses/requests")) {
     return { title: "Enrollments", description: "Pending course requests" };
   }
+  if (path.startsWith("/batches")) {
+    return {
+      title: "Batches",
+      description: "Batch codes and names used across students and courses",
+    };
+  }
   if (path.startsWith("/courses/new")) {
     return { title: "Add Course", description: "Create a new course tile" };
   }

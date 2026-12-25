@@ -173,9 +173,9 @@ class _LoginScreenState extends State<LoginScreen>
     final teaching = context.read<TeachingProvider>();
     try {
       await Future.wait([
-        courses.fetchAll(),
+        if (!auth.isStaff) courses.fetchAll(),
         tasks.load(),
-        fees.load(),
+        if (!auth.isStaff) fees.load(),
         if (auth.isStudent || auth.isIntern)
           context.read<LeaveProvider>().load(silent: true),
         attendance.loadMine(),

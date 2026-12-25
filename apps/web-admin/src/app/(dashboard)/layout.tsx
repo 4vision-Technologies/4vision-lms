@@ -27,6 +27,7 @@ import {
   MessageCircleWarning,
   ChevronDown,
   ShieldCheck,
+  Layers,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,7 @@ const navGroups: NavGroup[] = [
       { href: "/leave", label: "Leave", icon: ClipboardList },
       { href: "/attendance", label: "Attendance", icon: CalendarCheck },
       { href: "/courses", label: "Courses", icon: BookOpen },
+      { href: "/batches", label: "Batches", icon: Layers },
       { href: "/courses/requests", label: "Enrollments", icon: UsersRound },
     ],
   },

@@ -207,25 +207,48 @@ export class CoursesController {
 
   @Post()
   @Roles("SUPER_ADMIN", "STAFF")
-  create(@Body() body: Record<string, unknown>) {
-    return this.courses.create(body as never);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: Record<string, unknown>
+  ) {
+    return this.courses.create(body as never, {
+      sub: user.sub,
+      accountType: user.accountType,
+    });
   }
 
   @Patch(":id")
   @Roles("SUPER_ADMIN", "STAFF")
-  update(@Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.courses.update(id, body as never);
+  update(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: Record<string, unknown>
+  ) {
+    return this.courses.update(id, body as never, {
+      sub: user.sub,
+      accountType: user.accountType,
+    });
   }
 
   @Put(":id")
   @Roles("SUPER_ADMIN", "STAFF")
-  updatePut(@Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.courses.update(id, body as never);
+  updatePut(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: Record<string, unknown>
+  ) {
+    return this.courses.update(id, body as never, {
+      sub: user.sub,
+      accountType: user.accountType,
+    });
   }
 
   @Delete(":id")
   @Roles("SUPER_ADMIN", "STAFF")
-  remove(@Param("id") id: string) {
-    return this.courses.remove(id);
+  remove(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.courses.remove(id, {
+      sub: user.sub,
+      accountType: user.accountType,
+    });
   }
 }

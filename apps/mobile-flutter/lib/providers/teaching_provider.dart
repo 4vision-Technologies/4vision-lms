@@ -39,6 +39,7 @@ class TeachingCourse {
   final String title;
   final String category;
   final String? batch;
+  final String? instructorId;
   final int enrolledCount;
   final List<TeachingStudent> students;
 
@@ -47,6 +48,7 @@ class TeachingCourse {
     required this.title,
     required this.category,
     this.batch,
+    this.instructorId,
     required this.enrolledCount,
     required this.students,
   });
@@ -71,6 +73,7 @@ class TeachingCourse {
       title: j['title']?.toString() ?? '',
       category: j['category']?.toString() ?? '',
       batch: j['batch']?.toString(),
+      instructorId: j['instructorId']?.toString(),
       enrolledCount: (j['enrolledCount'] as num?)?.toInt() ?? students.length,
       students: students,
     );

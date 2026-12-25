@@ -9,6 +9,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   leave: "Leave",
   attendance: "Attendance",
   courses: "Courses",
+  batches: "Batches",
   requests: "Enrollments",
   new: "Add Course",
   quizzes: "Quizzes",

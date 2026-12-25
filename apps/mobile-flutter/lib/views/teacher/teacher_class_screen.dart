@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_errors.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_motion.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/teaching_provider.dart';
 import '../../providers/ui_provider.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/profile_avatar.dart';
 import 'assignment_chat_screen.dart';
+import 'teacher_course_editor_screen.dart';
 
 /// Teacher: course filter tabs + Students / Assignments + assign sheet.
 class TeacherClassScreen extends StatefulWidget {
@@ -37,8 +40,14 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<TeachingProvider>().load();
     });
-    _poll = Timer.periodic(const Duration(seconds: 8), (_) {
+    // Realtime events already refresh the roster; keep a slow fallback that
+    // only runs while this screen is visible and the app is in foreground.
+    _poll = Timer.periodic(const Duration(seconds: 60), (_) {
       if (!mounted) return;
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      if (ModalRoute.of(context)?.isCurrent != true) return;
       context.read<TeachingProvider>().load(silent: true);
     });
   }
@@ -65,6 +74,10 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
     final teaching = context.watch<TeachingProvider>();
     final courses = teaching.courses;
     final selected = teaching.selectedCourse;
+    final me = context.read<AuthProvider>().user;
+    final canEditSelected = selected != null &&
+        (me?.isTeacher == true) &&
+        (me?.role == 'SUPER_ADMIN' || selected.instructorId == me?.id);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -72,6 +85,17 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
         title: const Text('My classes'),
         backgroundColor: AppColors.bg,
         actions: [
+          IconButton(
+            tooltip: 'New course',
+            onPressed: () => _openCourseEditor(),
+            icon: const Icon(Icons.add_rounded),
+          ),
+          if (canEditSelected)
+            IconButton(
+              tooltip: 'Edit course',
+              onPressed: () => _openCourseEditor(courseId: selected.id),
+              icon: const Icon(Icons.edit_outlined),
+            ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: teaching.loading ? null : () => teaching.load(),
@@ -107,13 +131,34 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
       body: teaching.loading && courses.isEmpty
           ? const Center(child: AppLoader())
           : courses.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'No courses assigned to you yet.\nAsk admin to assign students or courses to you.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted, height: 1.4),
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'No courses yet.\nCreate your first course with details and a roadmap.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.muted, height: 1.4),
+                        ),
+                        const SizedBox(height: 14),
+                        ElevatedButton.icon(
+                          onPressed: () => _openCourseEditor(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.blueDark,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text(
+                            'New course',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -150,6 +195,14 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
                     ),
                   ],
                 ),
+    );
+  }
+
+  Future<void> _openCourseEditor({String? courseId}) async {
+    await Navigator.of(context).push(
+      AppMotion.fadeSlide(
+        TeacherCourseEditorScreen(courseId: courseId),
+      ),
     );
   }
 

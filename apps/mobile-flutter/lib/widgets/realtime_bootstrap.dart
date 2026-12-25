@@ -63,16 +63,20 @@ class _RealtimeBootstrapState extends State<RealtimeBootstrap> {
       onOpen: widget.onOpen,
     );
     PushNotificationService.instance.setOnForegroundRefresh(() {
-      // Keep inbox + profile + courses + fees + leave + dashboards live.
+      // Keep inbox + profile + dashboards live. Staff skip student catalog calls.
       unawaited(auth.refreshProfile());
       unawaited(notes.load());
-      unawaited(courses.fetchEnrolledCourses());
-      unawaited(courses.fetchReportStats());
-      unawaited(fees.load());
-      unawaited(leave.load(silent: true));
+      if (auth.user?.isStaff != true) {
+        unawaited(courses.fetchEnrolledCourses());
+        unawaited(courses.fetchReportStats());
+        unawaited(fees.load());
+      }
+      if (auth.isStudent || auth.isIntern) {
+        unawaited(leave.load(silent: true));
+        unawaited(context.read<ProjectProvider>().load(silent: true));
+      }
       unawaited(tasks.load(silent: true));
       unawaited(teaching.load(silent: true));
-      unawaited(context.read<ProjectProvider>().load(silent: true));
     });
 
     if (userId == null || userId.isEmpty) {

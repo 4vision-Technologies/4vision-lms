@@ -48,6 +48,11 @@ export type EnrollmentStatusLabel =
   | "REJECTED"
   | "ENROLLED";
 
+export type CourseActor = {
+  sub: string;
+  accountType: string;
+};
+
 @Injectable()
 export class CoursesService {
   constructor(
@@ -1080,7 +1085,24 @@ export class CoursesService {
     };
   }
 
-  async create(data: CourseWriteInput) {
+  private actorIsSuperAdmin(actor?: CourseActor) {
+    return !actor || actor.accountType === "SUPER_ADMIN";
+  }
+
+  /** STAFF may only edit/delete courses where they are the instructor. */
+  private assertCanManageCourse(
+    existing: { instructorId: string | null },
+    actor?: CourseActor
+  ) {
+    if (this.actorIsSuperAdmin(actor)) return;
+    if (existing.instructorId !== actor!.sub) {
+      throw new ForbiddenException(
+        "You can only modify courses assigned to you"
+      );
+    }
+  }
+
+  async create(data: CourseWriteInput, actor?: CourseActor) {
     const title = (data.title || "").trim();
     if (!title) throw new BadRequestException("Title is required");
     const cat = await this.resolveCategory(data.category || "General");
@@ -1091,6 +1113,11 @@ export class CoursesService {
       installmentFee: data.installmentFee ?? 0,
       installmentCount: data.installmentCount ?? 0,
     });
+
+    // Teachers own the courses they create; admins may assign any instructor.
+    const instructorId = this.actorIsSuperAdmin(actor)
+      ? (data.instructorId ?? null)
+      : actor!.sub;
 
     const course = await this.prisma.course.create({
       data: {
@@ -1106,7 +1133,7 @@ export class CoursesService {
         installmentCount: fees.installmentCount,
         published: data.published ?? false,
         allowEnrollmentRequests: data.allowEnrollmentRequests ?? false,
-        instructorId: data.instructorId ?? null,
+        instructorId,
         batchLabel: data.batchLabel ?? null,
         startMonth: data.startMonth ?? null,
       },
@@ -1116,52 +1143,73 @@ export class CoursesService {
       await this.replaceOutline(course.id, data.outline);
     }
 
+    this.realtime.emitToAdmins("course:updated", { courseId: course.id });
+    if (instructorId) {
+      this.realtime.emitToUser(instructorId, "teaching:updated", {
+        courseId: course.id,
+        action: "created",
+      });
+    }
+
     return this.get(course.id, undefined, { includeOutline: true });
   }
 
-  async update(id: string, data: CourseWriteInput) {
+  async update(id: string, data: CourseWriteInput, actor?: CourseActor) {
     const existing = await this.prisma.course.findUniqueOrThrow({
       where: { id },
     });
+    this.assertCanManageCourse(existing, actor);
+
+    // Teachers cannot hand a course to someone else (or take over another).
+    const safeData: CourseWriteInput = { ...data };
+    if (!this.actorIsSuperAdmin(actor)) {
+      delete safeData.instructorId;
+    }
 
     const patch: Record<string, unknown> = {};
-    if (data.title !== undefined) patch.title = data.title.trim();
-    if (data.category !== undefined) {
-      const cat = await this.resolveCategory(data.category);
+    if (safeData.title !== undefined) patch.title = safeData.title.trim();
+    if (safeData.category !== undefined) {
+      const cat = await this.resolveCategory(safeData.category);
       patch.category = cat.name;
       patch.categoryId = cat.id;
     }
-    if (data.description !== undefined) patch.description = data.description;
-    if (data.thumbnailUrl !== undefined) patch.thumbnailUrl = data.thumbnailUrl;
-    if (data.durationMonths !== undefined)
-      patch.durationMonths = data.durationMonths;
-    if (data.monthlyFee !== undefined) patch.monthlyFee = data.monthlyFee;
-    if (data.totalFee !== undefined) patch.totalFee = data.totalFee;
-    if (data.installmentFee !== undefined)
-      patch.installmentFee = data.installmentFee;
-    if (data.installmentCount !== undefined)
-      patch.installmentCount = data.installmentCount;
-    if (data.published !== undefined) patch.published = data.published;
-    if (data.allowEnrollmentRequests !== undefined) {
-      patch.allowEnrollmentRequests = data.allowEnrollmentRequests;
+    if (safeData.description !== undefined)
+      patch.description = safeData.description;
+    if (safeData.thumbnailUrl !== undefined)
+      patch.thumbnailUrl = safeData.thumbnailUrl;
+    if (safeData.durationMonths !== undefined)
+      patch.durationMonths = safeData.durationMonths;
+    if (safeData.monthlyFee !== undefined)
+      patch.monthlyFee = safeData.monthlyFee;
+    if (safeData.totalFee !== undefined) patch.totalFee = safeData.totalFee;
+    if (safeData.installmentFee !== undefined)
+      patch.installmentFee = safeData.installmentFee;
+    if (safeData.installmentCount !== undefined)
+      patch.installmentCount = safeData.installmentCount;
+    if (safeData.published !== undefined) patch.published = safeData.published;
+    if (safeData.allowEnrollmentRequests !== undefined) {
+      patch.allowEnrollmentRequests = safeData.allowEnrollmentRequests;
     }
-    if (data.instructorId !== undefined) patch.instructorId = data.instructorId;
-    if (data.batchLabel !== undefined) patch.batchLabel = data.batchLabel;
-    if (data.startMonth !== undefined) patch.startMonth = data.startMonth;
+    if (safeData.instructorId !== undefined)
+      patch.instructorId = safeData.instructorId;
+    if (safeData.batchLabel !== undefined)
+      patch.batchLabel = safeData.batchLabel;
+    if (safeData.startMonth !== undefined)
+      patch.startMonth = safeData.startMonth;
 
     const feeTouched =
-      data.durationMonths !== undefined ||
-      data.monthlyFee !== undefined ||
-      data.totalFee !== undefined ||
-      data.installmentFee !== undefined ||
-      data.installmentCount !== undefined;
+      safeData.durationMonths !== undefined ||
+      safeData.monthlyFee !== undefined ||
+      safeData.totalFee !== undefined ||
+      safeData.installmentFee !== undefined ||
+      safeData.installmentCount !== undefined;
     if (feeTouched) {
       const fees = this.normalizeCourseFees({
-        durationMonths: data.durationMonths ?? existing.durationMonths,
-        monthlyFee: data.monthlyFee ?? existing.monthlyFee,
-        totalFee: data.totalFee ?? existing.totalFee,
-        installmentFee: data.installmentFee ?? existing.installmentFee,
-        installmentCount: data.installmentCount ?? existing.installmentCount,
+        durationMonths: safeData.durationMonths ?? existing.durationMonths,
+        monthlyFee: safeData.monthlyFee ?? existing.monthlyFee,
+        totalFee: safeData.totalFee ?? existing.totalFee,
+        installmentFee: safeData.installmentFee ?? existing.installmentFee,
+        installmentCount: safeData.installmentCount ?? existing.installmentCount,
       });
       patch.durationMonths = fees.durationMonths;
       patch.monthlyFee = fees.monthlyFee;
@@ -1174,8 +1222,8 @@ export class CoursesService {
       await this.prisma.course.update({ where: { id }, data: patch });
     }
 
-    if (data.outline) {
-      await this.replaceOutline(id, data.outline);
+    if (safeData.outline) {
+      await this.replaceOutline(id, safeData.outline);
     }
 
     const fresh = await this.get(id, undefined, { includeOutline: true });
@@ -1184,8 +1232,8 @@ export class CoursesService {
     // Instructor reassignment: give the new teacher their roster immediately and
     // refresh the old teacher's list so access is revoked in real time.
     if (
-      data.instructorId !== undefined &&
-      data.instructorId !== existing.instructorId
+      safeData.instructorId !== undefined &&
+      safeData.instructorId !== existing.instructorId
     ) {
       this.realtime.emitToAdmins("course:updated", { courseId: id });
       if (existing.instructorId) {
@@ -1194,13 +1242,13 @@ export class CoursesService {
           action: "unassigned",
         });
       }
-      if (data.instructorId) {
-        this.realtime.emitToUser(data.instructorId, "teaching:updated", {
+      if (safeData.instructorId) {
+        this.realtime.emitToUser(safeData.instructorId, "teaching:updated", {
           courseId: id,
           action: "assigned",
         });
         await this.notifications.notifyUser({
-          userId: data.instructorId,
+          userId: safeData.instructorId,
           title: "Course assigned",
           body: `You have been assigned as instructor for ${(fresh.title || "a course").trim()}. Open Teaching to view your students.`,
           type: NotificationType.GENERAL,
@@ -1256,8 +1304,11 @@ export class CoursesService {
     );
   }
 
-  async remove(id: string) {
-    await this.prisma.course.findUniqueOrThrow({ where: { id } });
+  async remove(id: string, actor?: CourseActor) {
+    const existing = await this.prisma.course.findUniqueOrThrow({
+      where: { id },
+    });
+    this.assertCanManageCourse(existing, actor);
     // Clear optional FKs that are not cascading, then delete.
     await this.prisma.$transaction([
       this.prisma.attendanceRecord.updateMany({
@@ -1270,6 +1321,13 @@ export class CoursesService {
       }),
       this.prisma.course.delete({ where: { id } }),
     ]);
+    this.realtime.emitToAdmins("course:updated", { courseId: id });
+    if (existing.instructorId && existing.instructorId !== actor?.sub) {
+      this.realtime.emitToUser(existing.instructorId, "teaching:updated", {
+        courseId: id,
+        action: "deleted",
+      });
+    }
     return { ok: true };
   }
 
@@ -1359,7 +1417,9 @@ export class CoursesService {
           })),
         };
       })
-      .filter((c) => isAdmin || c.students.length > 0);
+      .filter(
+        (c) => isAdmin || c.instructorId === userId || c.students.length > 0
+      );
   }
 
   /** Admin: enrolled students for a course with fee + attendance summary. */
