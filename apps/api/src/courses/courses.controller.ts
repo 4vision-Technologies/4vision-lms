@@ -81,9 +81,25 @@ export class CoursesController {
 
   /** Admin: change a student's teacher/status/dates on one course. */
   @Patch(":id/students/:studentId")
-  @Put(":id/students/:studentId")
   @Roles("SUPER_ADMIN", "STAFF")
   updateStudent(
+    @Param("id") id: string,
+    @Param("studentId") studentId: string,
+    @Body()
+    body: {
+      teacherId?: string | null;
+      status?: string | null;
+      startDate?: string | null;
+      enrolledAt?: string | null;
+    }
+  ) {
+    return this.courses.updateStudentEnrollment(id, studentId, body);
+  }
+
+  /** PUT alias for full update semantics. */
+  @Put(":id/students/:studentId")
+  @Roles("SUPER_ADMIN", "STAFF")
+  updateStudentPut(
     @Param("id") id: string,
     @Param("studentId") studentId: string,
     @Body()
@@ -196,9 +212,14 @@ export class CoursesController {
   }
 
   @Patch(":id")
-  @Put(":id")
   @Roles("SUPER_ADMIN", "STAFF")
   update(@Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.courses.update(id, body as never);
+  }
+
+  @Put(":id")
+  @Roles("SUPER_ADMIN", "STAFF")
+  updatePut(@Param("id") id: string, @Body() body: Record<string, unknown>) {
     return this.courses.update(id, body as never);
   }
 

@@ -47,9 +47,17 @@ export class UsersController {
 
   /** App user: update own profile photo / phone. */
   @Patch("me")
-  @Put("me")
   @Roles("SUPER_ADMIN", "STAFF", "STUDENT", "INTERN")
   updateMe(
+    @CurrentUser() actor: AuthUser,
+    @Body() body: { profileImage?: string | null; phone?: string }
+  ) {
+    return this.users.updateSelf(actor.sub, body);
+  }
+
+  @Put("me")
+  @Roles("SUPER_ADMIN", "STAFF", "STUDENT", "INTERN")
+  updateMePut(
     @CurrentUser() actor: AuthUser,
     @Body() body: { profileImage?: string | null; phone?: string }
   ) {
@@ -76,9 +84,18 @@ export class UsersController {
   }
 
   @Patch(":id")
-  @Put(":id")
   @Roles("SUPER_ADMIN")
   update(
+    @Param("id") id: string,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.users.update(id, dto, actor);
+  }
+
+  @Put(":id")
+  @Roles("SUPER_ADMIN")
+  updatePut(
     @Param("id") id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() actor: AuthUser,

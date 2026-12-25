@@ -87,9 +87,14 @@ export class FeesController {
   }
 
   @Patch(":id/status")
-  @Put(":id/status")
   @Roles("SUPER_ADMIN", "STAFF")
   status(@Param("id") id: string, @Body() body: { status: FeeStatus }) {
+    return this.fees.updateStatus(id, body.status);
+  }
+
+  @Put(":id/status")
+  @Roles("SUPER_ADMIN", "STAFF")
+  statusPut(@Param("id") id: string, @Body() body: { status: FeeStatus }) {
     return this.fees.updateStatus(id, body.status);
   }
 
@@ -105,9 +110,18 @@ export class FeesController {
 
   /** Admin: verify or reject a payment. */
   @Patch(":id/verify")
-  @Put(":id/verify")
   @Roles("SUPER_ADMIN", "STAFF")
   verifyPayment(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: { approved: boolean; rejectionReason?: string },
+  ) {
+    return this.fees.verifyPayment(id, user.sub, body);
+  }
+
+  @Put(":id/verify")
+  @Roles("SUPER_ADMIN", "STAFF")
+  verifyPaymentPut(
     @Param("id") id: string,
     @CurrentUser() user: AuthUser,
     @Body() body: { approved: boolean; rejectionReason?: string },
