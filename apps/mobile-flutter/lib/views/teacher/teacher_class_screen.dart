@@ -87,8 +87,7 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
                 indicatorColor: AppColors.blue,
                 tabs: [
                   Tab(
-                    text:
-                        'Students (${selected?.students.length ?? 0})',
+                    text: 'Students (${selected?.students.length ?? 0})',
                   ),
                   Tab(
                     text:
@@ -269,6 +268,7 @@ class _TeacherClassScreenState extends State<TeacherClassScreen>
 class _AssignSheetResult {
   final String title;
   final String description;
+
   /// null = whole batch
   final List<String>? assigneeIds;
   final int timerMinutes;
@@ -550,9 +550,8 @@ class _CourseFilterBar extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          color: c.id == selectedId
-                              ? Colors.white
-                              : AppColors.ink,
+                          color:
+                              c.id == selectedId ? Colors.white : AppColors.ink,
                         ),
                       ),
                       selectedColor: AppColors.blue,
@@ -654,7 +653,10 @@ class _StudentsTab extends StatelessWidget {
                         [
                           s.batch,
                           s.accountType,
-                        ].whereType<String>().where((e) => e.isNotEmpty).join(', '),
+                        ]
+                            .whereType<String>()
+                            .where((e) => e.isNotEmpty)
+                            .join(', '),
                         style: const TextStyle(
                             color: AppColors.muted, fontSize: 12),
                       ),
@@ -757,8 +759,7 @@ class _AssignmentsTab extends StatelessWidget {
                 Text(
                   '${t.assignedToName ?? 'Student'}, ${t.spentMinutes}m worked'
                   '${t.chat.isEmpty ? '' : ', ${t.chat.length} chat'}',
-                  style:
-                      const TextStyle(color: AppColors.muted, fontSize: 13),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
                 if ((t.description ?? '').trim().isNotEmpty) ...[
                   const SizedBox(height: 4),
@@ -958,4 +959,3 @@ class _EditAssignmentSheetState extends State<_EditAssignmentSheet> {
     );
   }
 }
-

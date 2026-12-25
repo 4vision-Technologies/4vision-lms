@@ -89,9 +89,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
         : 'Teacher';
     final role = auth.user?.roleLabel ?? 'Staff';
     final track = auth.trackLabel;
-    final mentorBadge = track.trim().isNotEmpty && track != 'Unassigned track'
-        ? track
-        : role;
+    final mentorBadge =
+        track.trim().isNotEmpty && track != 'Unassigned track' ? track : role;
     final unread = notes.unreadCount;
     final taskUnread = notes.unreadForTypes(const ['TASK']);
     final attendanceUnread = notes.unreadForTypes(const ['ATTENDANCE']);
@@ -114,533 +113,534 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
           color: _royal,
           onRefresh: () => _hydrate(silent: true),
           child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          slivers: [
-            // Brand header
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 10, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    const BrandMark(size: 34),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        AppBrand.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: _navy,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Notifications',
-                      onPressed: () =>
-                          _push(context, const NotificationsScreen()),
-                      icon: Badge(
-                        isLabelVisible: unread > 0,
-                        label: Text(
-                          unread > 9 ? '9+' : '$unread',
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                        backgroundColor: AppColors.danger,
-                        child: const Icon(
-                          Icons.notifications_none_rounded,
-                          color: _navy,
-                          size: 24,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
             ),
-
-            // Name left · Flutter tab right · tagline below
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 14, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize:
-                                  AppResponsive.isCompact(context) ? 20 : 24,
-                              fontWeight: FontWeight.w800,
-                              color: _navy,
-                              letterSpacing: -0.4,
-                              height: 1.15,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.blueDark,
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            mentorBadge.toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.35,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 3 × 2 metric cards — title + count, no icons
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 14, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _metricCard(
-                            title: 'Classes',
-                            count: '$classCount',
-                            tint: AppColors.softBlue,
-                            accent: AppColors.blueDark,
-                            titleSize: titleSize,
-                            countSize: countSize,
-                          ),
-                        ),
-                        SizedBox(width: gap),
-                        Expanded(
-                          child: _metricCard(
-                            title: 'Students',
-                            count: '${teaching.totalStudents}',
-                            tint: const Color(0xFFE8F8EF),
-                            accent: const Color(0xFF059669),
-                            titleSize: titleSize,
-                            countSize: countSize,
-                          ),
-                        ),
-                        SizedBox(width: gap),
-                        Expanded(
-                          child: _metricCard(
-                            title: 'Tasks',
-                            count: '${teaching.assigned.length}',
-                            tint: const Color(0xFFF3E8FF),
-                            accent: const Color(0xFF7C3AED),
-                            titleSize: titleSize,
-                            countSize: countSize,
-                            badge: taskUnread,
-                            onTap: () =>
-                                context.read<UiProvider>().setNavIndex(1),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: gap),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _metricCard(
-                            title: 'Batches',
-                            count: '${myBatches.length}',
-                            tint: const Color(0xFFFFF4EC),
-                            accent: const Color(0xFFEA580C),
-                            titleSize: titleSize,
-                            countSize: countSize,
-                          ),
-                        ),
-                        SizedBox(width: gap),
-                        Expanded(
-                          child: _metricCard(
-                            title: 'Open tasks',
-                            count: '$openTasks',
-                            tint: const Color(0xFFE6F7F5),
-                            accent: const Color(0xFF0D9488),
-                            titleSize: titleSize,
-                            countSize: countSize,
-                            badge: taskUnread,
-                            onTap: () =>
-                                context.read<UiProvider>().setNavIndex(1),
-                          ),
-                        ),
-                        SizedBox(width: gap),
-                        Expanded(
-                          child: _metricCard(
-                            title: 'Hours today',
-                            count: myHours,
-                            tint: const Color(0xFFFFEEF0),
-                            accent: const Color(0xFFDC2626),
-                            titleSize: titleSize,
-                            countSize: countSize,
-                            badge: attendanceUnread > 0
-                                ? attendanceUnread
-                                : checkedIn,
-                            onTap: () =>
-                                context.read<UiProvider>().setNavIndex(2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Quick actions — ink chips (previous style)
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 20, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'QUICK ACTIONS',
-                      style: TextStyle(
-                        color: _slate,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _actionChip(
-                          'My Students',
-                          icon: Icons.groups_rounded,
-                          filled: true,
-                          onTap: () =>
-                              _push(context, const TeacherClassScreen()),
-                        ),
-                        _actionChip(
-                          'Attendance',
-                          icon: Icons.fingerprint_rounded,
-                          badge: attendanceUnread,
-                          onTap: () {
-                            unawaited(
-                              context
-                                  .read<NotificationProvider>()
-                                  .markTypesRead(const ['ATTENDANCE']),
-                            );
-                            _push(context, const AttendanceScreen());
-                          },
-                        ),
-                        _actionChip(
-                          'My tasks',
-                          icon: Icons.task_alt_rounded,
-                          badge: taskUnread,
-                          onTap: () {
-                            unawaited(
-                              context
-                                  .read<NotificationProvider>()
-                                  .markTypesRead(const ['TASK']),
-                            );
-                            _push(context, const TasksScreen());
-                          },
-                        ),
-                        _actionChip(
-                          'Batch report',
-                          icon: Icons.bar_chart_rounded,
-                          onTap: () => _push(context, const ReportScreen()),
-                        ),
-                        _actionChip(
-                          'Help',
-                          icon: Icons.help_outline_rounded,
-                          badge: chatUnread,
-                          onTap: () {
-                            unawaited(
-                              context
-                                  .read<NotificationProvider>()
-                                  .markTypesRead(const ['CHAT']),
-                            );
-                            _push(context, const HelpHubScreen());
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 1) My batches — instructor roster only
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(child: _Section('MY BATCHES')),
-                        Text(
-                          '${myBatches.length}',
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (myBatches.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+            slivers: [
+              // Brand header
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 10, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      const BrandMark(size: 34),
+                      const SizedBox(width: 10),
+                      const Expanded(
                         child: Text(
-                          'No batches yet. Ask admin to assign you to a course or set you as course instructor.',
+                          AppBrand.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: _slate,
-                            fontSize: 13,
-                            height: 1.35,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: _navy,
+                            letterSpacing: -0.2,
                           ),
                         ),
-                      )
-                    else
-                      ...List.generate(myBatches.take(5).length, (i) {
-                        final c = myBatches[i];
-                        final batchLabel = (c.batch ?? '').trim().isEmpty
-                            ? c.category
-                            : c.batch!;
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            bottom: i == myBatches.take(5).length - 1 ? 0 : 8,
+                      ),
+                      IconButton(
+                        tooltip: 'Notifications',
+                        onPressed: () =>
+                            _push(context, const NotificationsScreen()),
+                        icon: Badge(
+                          isLabelVisible: unread > 0,
+                          label: Text(
+                            unread > 9 ? '9+' : '$unread',
+                            style: const TextStyle(fontSize: 10),
                           ),
-                          child: _batchCard(
-                            title: c.title,
-                            subtitle:
-                                '$batchLabel · ${c.enrolledCount} students',
-                            onOpen: () {
-                              teaching.selectCourse(c.id);
-                              _push(context, const TeacherClassScreen());
+                          backgroundColor: AppColors.danger,
+                          child: const Icon(
+                            Icons.notifications_none_rounded,
+                            color: _navy,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Name left · Flutter tab right · tagline below
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 14, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize:
+                                    AppResponsive.isCompact(context) ? 20 : 24,
+                                fontWeight: FontWeight.w800,
+                                color: _navy,
+                                letterSpacing: -0.4,
+                                height: 1.15,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.blueDark,
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              mentorBadge.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 3 × 2 metric cards — title + count, no icons
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 14, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _metricCard(
+                              title: 'Classes',
+                              count: '$classCount',
+                              tint: AppColors.softBlue,
+                              accent: AppColors.blueDark,
+                              titleSize: titleSize,
+                              countSize: countSize,
+                            ),
+                          ),
+                          SizedBox(width: gap),
+                          Expanded(
+                            child: _metricCard(
+                              title: 'Students',
+                              count: '${teaching.totalStudents}',
+                              tint: const Color(0xFFE8F8EF),
+                              accent: const Color(0xFF059669),
+                              titleSize: titleSize,
+                              countSize: countSize,
+                            ),
+                          ),
+                          SizedBox(width: gap),
+                          Expanded(
+                            child: _metricCard(
+                              title: 'Tasks',
+                              count: '${teaching.assigned.length}',
+                              tint: const Color(0xFFF3E8FF),
+                              accent: const Color(0xFF7C3AED),
+                              titleSize: titleSize,
+                              countSize: countSize,
+                              badge: taskUnread,
+                              onTap: () =>
+                                  context.read<UiProvider>().setNavIndex(1),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: gap),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _metricCard(
+                              title: 'Batches',
+                              count: '${myBatches.length}',
+                              tint: const Color(0xFFFFF4EC),
+                              accent: const Color(0xFFEA580C),
+                              titleSize: titleSize,
+                              countSize: countSize,
+                            ),
+                          ),
+                          SizedBox(width: gap),
+                          Expanded(
+                            child: _metricCard(
+                              title: 'Open tasks',
+                              count: '$openTasks',
+                              tint: const Color(0xFFE6F7F5),
+                              accent: const Color(0xFF0D9488),
+                              titleSize: titleSize,
+                              countSize: countSize,
+                              badge: taskUnread,
+                              onTap: () =>
+                                  context.read<UiProvider>().setNavIndex(1),
+                            ),
+                          ),
+                          SizedBox(width: gap),
+                          Expanded(
+                            child: _metricCard(
+                              title: 'Hours today',
+                              count: myHours,
+                              tint: const Color(0xFFFFEEF0),
+                              accent: const Color(0xFFDC2626),
+                              titleSize: titleSize,
+                              countSize: countSize,
+                              badge: attendanceUnread > 0
+                                  ? attendanceUnread
+                                  : checkedIn,
+                              onTap: () =>
+                                  context.read<UiProvider>().setNavIndex(2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Quick actions — ink chips (previous style)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 20, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'QUICK ACTIONS',
+                        style: TextStyle(
+                          color: _slate,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _actionChip(
+                            'My Students',
+                            icon: Icons.groups_rounded,
+                            filled: true,
+                            onTap: () =>
+                                _push(context, const TeacherClassScreen()),
+                          ),
+                          _actionChip(
+                            'Attendance',
+                            icon: Icons.fingerprint_rounded,
+                            badge: attendanceUnread,
+                            onTap: () {
+                              unawaited(
+                                context
+                                    .read<NotificationProvider>()
+                                    .markTypesRead(const ['ATTENDANCE']),
+                              );
+                              _push(context, const AttendanceScreen());
                             },
                           ),
-                        );
-                      }),
-                  ],
+                          _actionChip(
+                            'My tasks',
+                            icon: Icons.task_alt_rounded,
+                            badge: taskUnread,
+                            onTap: () {
+                              unawaited(
+                                context
+                                    .read<NotificationProvider>()
+                                    .markTypesRead(const ['TASK']),
+                              );
+                              _push(context, const TasksScreen());
+                            },
+                          ),
+                          _actionChip(
+                            'Batch report',
+                            icon: Icons.bar_chart_rounded,
+                            onTap: () => _push(context, const ReportScreen()),
+                          ),
+                          _actionChip(
+                            'Help',
+                            icon: Icons.help_outline_rounded,
+                            badge: chatUnread,
+                            onTap: () {
+                              unawaited(
+                                context
+                                    .read<NotificationProvider>()
+                                    .markTypesRead(const ['CHAT']),
+                              );
+                              _push(context, const HelpHubScreen());
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // 2) My tasks — staff tasks assigned to this teacher
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(child: _Section('MY TASKS')),
-                        GestureDetector(
-                          onTap: () => _push(context, const TasksScreen()),
-                          child: const Text(
-                            'See all',
-                            style: TextStyle(
-                              color: AppColors.blueDark,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+              // 1) My batches — instructor roster only
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(child: _Section('MY BATCHES')),
+                          Text(
+                            '${myBatches.length}',
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (myTasks.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14),
-                        child: Text(
-                          'No staff tasks yet',
-                          style:
-                              TextStyle(color: AppColors.muted, fontSize: 13),
-                        ),
-                      )
-                    else
-                      ...List.generate(myTasks.take(3).length, (i) {
-                        final t = myTasks[i];
-                        return Column(
-                          children: [
-                            _listRow(
-                              icon: t.status == 'DONE'
-                                  ? CupertinoIcons.checkmark_circle_fill
-                                  : CupertinoIcons.circle,
-                              title: t.title,
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (myBatches.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'No batches yet. Ask admin to assign you to a course or set you as course instructor.',
+                            style: TextStyle(
+                              color: _slate,
+                              fontSize: 13,
+                              height: 1.35,
+                            ),
+                          ),
+                        )
+                      else
+                        ...List.generate(myBatches.take(5).length, (i) {
+                          final c = myBatches[i];
+                          final batchLabel = (c.batch ?? '').trim().isEmpty
+                              ? c.category
+                              : c.batch!;
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: i == myBatches.take(5).length - 1 ? 0 : 8,
+                            ),
+                            child: _batchCard(
+                              title: c.title,
                               subtitle:
-                                  '${t.status} · ${(t.spentSeconds / 60).floor()}m · ${t.courseTitle}',
-                              onTap: () => _push(
-                                context,
-                                TaskDetailScreen(taskId: t.id),
-                              ),
+                                  '$batchLabel · ${c.enrolledCount} students',
+                              onOpen: () {
+                                teaching.selectCourse(c.id);
+                                _push(context, const TeacherClassScreen());
+                              },
                             ),
-                            if (i < myTasks.take(3).length - 1) const _Line(),
-                          ],
-                        );
-                      }),
-                  ],
+                          );
+                        }),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // 3) My students — from teaching roster
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(child: _Section('MY STUDENTS')),
-                        GestureDetector(
-                          onTap: () =>
-                              _push(context, const TeacherClassScreen()),
-                          child: const Text(
-                            'Manage',
-                            style: TextStyle(
-                              color: AppColors.blueDark,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+              // 2) My tasks — staff tasks assigned to this teacher
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(child: _Section('MY TASKS')),
+                          GestureDetector(
+                            onTap: () => _push(context, const TasksScreen()),
+                            child: const Text(
+                              'See all',
+                              style: TextStyle(
+                                color: AppColors.blueDark,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (myBatches.isEmpty || teaching.totalStudents == 0)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14),
-                        child: Text(
-                          'No students yet. Ask admin to assign students or courses to you.',
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 13,
-                            height: 1.35,
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      if (myTasks.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Text(
+                            'No staff tasks yet',
+                            style:
+                                TextStyle(color: AppColors.muted, fontSize: 13),
                           ),
-                        ),
-                      )
-                    else
-                      ...() {
-                        final flat = myBatches
-                            .expand(
-                              (c) => c.students.map(
-                                (s) => (
-                                  s,
-                                  c.title,
-                                  (c.batch ?? '').trim().isEmpty
-                                      ? c.category
-                                      : c.batch!,
-                                ),
-                              ),
-                            )
-                            .take(6)
-                            .toList();
-                        return List.generate(flat.length, (i) {
-                          final row = flat[i];
-                          final s = row.$1;
+                        )
+                      else
+                        ...List.generate(myTasks.take(3).length, (i) {
+                          final t = myTasks[i];
                           return Column(
                             children: [
                               _listRow(
-                                icon: CupertinoIcons.person_fill,
-                                title: s.name,
+                                icon: t.status == 'DONE'
+                                    ? CupertinoIcons.checkmark_circle_fill
+                                    : CupertinoIcons.circle,
+                                title: t.title,
                                 subtitle:
-                                    '${s.accountType} · ${row.$3} · ${row.$2}',
+                                    '${t.status} · ${(t.spentSeconds / 60).floor()}m · ${t.courseTitle}',
                                 onTap: () => _push(
                                   context,
-                                  const TeacherClassScreen(),
+                                  TaskDetailScreen(taskId: t.id),
                                 ),
                               ),
-                              if (i < flat.length - 1) const _Line(),
+                              if (i < myTasks.take(3).length - 1) const _Line(),
                             ],
                           );
-                        });
-                      }(),
-                  ],
+                        }),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // 4) Office today
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(pad, 22, pad, bottom + 8),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(child: _Section('TODAY · OFFICE')),
-                        GestureDetector(
-                          onTap: () =>
-                              _push(context, const AttendanceScreen()),
-                          child: const Text(
-                            'Open',
-                            style: TextStyle(
-                              color: AppColors.blueDark,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+              // 3) My students — from teaching roster
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(child: _Section('MY STUDENTS')),
+                          GestureDetector(
+                            onTap: () =>
+                                _push(context, const TeacherClassScreen()),
+                            child: const Text(
+                              'Manage',
+                              style: TextStyle(
+                                color: AppColors.blueDark,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (attendance.today.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14),
-                        child: Text(
-                          'No office check-ins yet.',
-                          style: TextStyle(color: AppColors.muted, fontSize: 13),
-                        ),
-                      )
-                    else
-                      ...List.generate(attendance.today.take(5).length, (i) {
-                        final m = attendance.today[i];
-                        return Column(
-                          children: [
-                            _listRow(
-                              icon: CupertinoIcons.building_2_fill,
-                              title: m.personName,
-                              subtitle:
-                                  '${m.role} · ${m.status}${m.checkOutAt == null ? ' · in' : ' · out'}',
-                              onTap: () =>
-                                  _push(context, const AttendanceScreen()),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      if (myBatches.isEmpty || teaching.totalStudents == 0)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Text(
+                            'No students yet. Ask admin to assign students or courses to you.',
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                              height: 1.35,
                             ),
-                            if (i < attendance.today.take(5).length - 1)
-                              const _Line(),
-                          ],
-                        );
-                      }),
-                  ],
+                          ),
+                        )
+                      else
+                        ...() {
+                          final flat = myBatches
+                              .expand(
+                                (c) => c.students.map(
+                                  (s) => (
+                                    s,
+                                    c.title,
+                                    (c.batch ?? '').trim().isEmpty
+                                        ? c.category
+                                        : c.batch!,
+                                  ),
+                                ),
+                              )
+                              .take(6)
+                              .toList();
+                          return List.generate(flat.length, (i) {
+                            final row = flat[i];
+                            final s = row.$1;
+                            return Column(
+                              children: [
+                                _listRow(
+                                  icon: CupertinoIcons.person_fill,
+                                  title: s.name,
+                                  subtitle:
+                                      '${s.accountType} · ${row.$3} · ${row.$2}',
+                                  onTap: () => _push(
+                                    context,
+                                    const TeacherClassScreen(),
+                                  ),
+                                ),
+                                if (i < flat.length - 1) const _Line(),
+                              ],
+                            );
+                          });
+                        }(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+
+              // 4) Office today
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 22, pad, bottom + 8),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(child: _Section('TODAY · OFFICE')),
+                          GestureDetector(
+                            onTap: () =>
+                                _push(context, const AttendanceScreen()),
+                            child: const Text(
+                              'Open',
+                              style: TextStyle(
+                                color: AppColors.blueDark,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      if (attendance.today.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Text(
+                            'No office check-ins yet.',
+                            style:
+                                TextStyle(color: AppColors.muted, fontSize: 13),
+                          ),
+                        )
+                      else
+                        ...List.generate(attendance.today.take(5).length, (i) {
+                          final m = attendance.today[i];
+                          return Column(
+                            children: [
+                              _listRow(
+                                icon: CupertinoIcons.building_2_fill,
+                                title: m.personName,
+                                subtitle:
+                                    '${m.role} · ${m.status}${m.checkOutAt == null ? ' · in' : ' · out'}',
+                                onTap: () =>
+                                    _push(context, const AttendanceScreen()),
+                              ),
+                              if (i < attendance.today.take(5).length - 1)
+                                const _Line(),
+                            ],
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
